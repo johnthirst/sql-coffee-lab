@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Day 1 in IT at John's Coffee Company — SQLite WASM Training Lab</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 id="lab-heading">Day 1 in IT at John's Coffee Company</h1>
+      <div id="lab-subtitle" class="subtitle">SQLite WASM Multi-Window SQL Training Lab (Tickets #101–#130)</div>
+    </div>
+    <div class="badges">
+      <label for="scenario-select" style="font-size:0.85rem;color:#d6c5b3;font-weight:600;">Scenario:</label>
+      <select id="scenario-select" style="padding:0.25rem 0.5rem;border-radius:6px;border:1px solid #8a725e;background:#3a281e;color:#f9f4ed;font:inherit;font-size:0.85rem;"></select>
+      <span id="vfs-badge" class="badge vfs-loading">VFS: loading...</span>
+      <a href="about.html" style="color:#f9f4ed;font-size:0.85rem;font-weight:600;text-decoration:none;border:1px solid #8a725e;padding:0.2rem 0.55rem;border-radius:6px;">About</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="toolbar">
+      <button id="btn-open-editor" class="primary" type="button">Open SQL Editor Window</button>
+      <button id="btn-load-csv" type="button">Load CSV into menu_staging</button>
+      <button id="btn-gen-sales" type="button">Generate 250 Random Sales</button>
+      <button id="btn-reset-db" type="button">Reset DB</button>
+      <button id="btn-export-json" type="button">Export Menu JSON</button>
+    </div>
+
+    <div id="banner" class="status-banner"></div>
+
+    <div class="layout">
+      <aside class="panel">
+        <h2 id="tickets-heading">IT Tickets</h2>
+        <ul id="ticket-list" class="ticket-list"></ul>
+      </aside>
+
+      <section class="panel">
+        <div class="ticket-meta">
+          <strong id="ticket-title">Loading...</strong>
+          <span id="ticket-priority" class="badge"></span>
+          <span id="ticket-sender"></span>
+        </div>
+
+        <div id="ticket-prompt" class="ticket-prompt"></div>
+
+        <div style="margin-bottom:0.85rem;">
+          <button id="btn-ticket-open-editor" class="primary" type="button">Open SQL Editor for Ticket #101</button>
+        </div>
+
+        <div class="hints-box">
+          <div class="hints-header">
+            <h2 style="margin:0;">Slack Hints (<span id="hint-progress">0/3</span>)</h2>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button id="btn-hint-next" type="button">Reveal next hint</button>
+              <button id="btn-hint-all" type="button">Reveal all</button>
+              <button id="btn-hint-reset" type="button">Reset hints</button>
+            </div>
+          </div>
+          <div id="hints-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <footer>&copy; 2026 John Hirst &middot; <a href="about.html">About</a> &middot; <a href="LICENSE">All Rights Reserved</a></footer>
+  </main>
+
+  <script type="module">
+    import { SCENARIOS, getScenario } from "./scenarios/index.js";
+    import { LabSync, MSG } from "./sync.js";
+    import { HintController } from "./hints.js";
+    import {
+      initCoffeeDB,
+      seedRandomSalesWithTax,
+      loadWholesalerCsv,
+      exportMenuJson,
+    } from "./app.js";
+
+    const sync = new LabSync();
+    const hints = new HintController(sync);
+    let db = null;
+    let currentScenario = SCENARIOS[0];
+    let currentLessonId = currentScenario.lessons[0].id;
+    let editorWin = null;
+    const solved = new Set();
+
+    const scenarioSelect = document.getElementById("scenario-select");
+    const labHeading = document.getElementById("lab-heading");
+    const labSubtitle = document.getElementById("lab-subtitle");
+    const ticketsHeading = document.getElementById("tickets-heading");
+    const vfsBadge = document.getElementById("vfs-badge");
+    const banner = document.getElementById("banner");
+    const ticketList = document.getElementById("ticket-list");
+    const ticketTitle = document.getElementById("ticket-title");
+    const ticketPriority = document.getElementById("ticket-priority");
+    const ticketSender = document.getElementById("ticket-sender");
+    const ticketPrompt = document.getElementById("ticket-prompt");
+    const hintProgress = document.getElementById("hint-progress");
+    const hintsList = document.getElementById("hints-list");
+
+    for (const sc of SCENARIOS) {
+      const opt = document.createElement("option");
+      opt.value = sc.id;
+      opt.textContent = `${sc.name} (${sc.lessons.length} tickets)`;
+      scenarioSelect.appendChild(opt);
+    }
+
+    function showBanner(text, kind = "info") {
+      banner.textContent = text;
+      banner.className = `status-banner show ${kind}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function formatInlineCode(text) {
+      return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+    }
+
+    function getLesson(id) {
+      return currentScenario.lessons.find((l) => l.id === id) || currentScenario.lessons[0];
+    }
+
+    function updateScenarioChrome() {
+      labHeading.textContent = `Day 1 in IT at ${currentScenario.name}`;
+      const firstId = currentScenario.lessons[0].id;
+      const lastId = currentScenario.lessons[currentScenario.lessons.length - 1].id;
+      labSubtitle.textContent = `${currentScenario.tagline} (Tickets #${firstId}–#${lastId})`;
+      ticketsHeading.textContent = `IT Tickets (#${firstId}–#${lastId})`;
+      document.getElementById("btn-load-csv").style.display = currentScenario.hasCsvStaging ? "" : "none";
+      document.getElementById("btn-gen-sales").style.display = currentScenario.hasRandomSales ? "" : "none";
+      document.getElementById("btn-export-json").style.display = currentScenario.hasMenuExport ? "" : "none";
+    }
+
+    function renderTicketList() {
+      ticketList.innerHTML = "";
+      for (const l of currentScenario.lessons) {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ticket-item" + (l.id === currentLessonId ? " active" : "");
+        btn.innerHTML = `<span>#${l.id} ${escapeHtml(l.title)}</span>${solved.has(l.id) ? '<span class="done-mark">&#10003;</span>' : ""}`;
+        btn.addEventListener("click", () => selectLesson(l.id, true));
+        li.appendChild(btn);
+        ticketList.appendChild(li);
+      }
+    }
+
+    function renderHints() {
+      const lesson = getLesson(currentLessonId);
+      const count = hints.getCount(lesson.id);
+      const total = lesson.hints.length;
+      hintProgress.textContent = `${count}/${total}`;
+      hintsList.innerHTML = "";
+      if (count === 0) {
+        hintsList.innerHTML = `<p style="color:var(--muted);margin:0.25rem 0;">Stuck on Ticket #${lesson.id}? Click <strong>Reveal next hint</strong> for a Slack nudge.</p>`;
+      } else {
+        for (let i = 0; i < count; i++) {
+          const div = document.createElement("div");
+          div.className = "hint-card";
+          div.innerHTML = `<div class="hint-tier">Hint ${i + 1} of ${total}</div><div>${formatInlineCode(lesson.hints[i])}</div>`;
+          hintsList.appendChild(div);
+        }
+      }
+      document.getElementById("btn-hint-next").disabled = count >= total;
+      document.getElementById("btn-hint-all").disabled = count >= total;
+    }
+
+    function renderActiveLesson() {
+      const lesson = getLesson(currentLessonId);
+      ticketTitle.textContent = `Ticket #${lesson.id} — ${lesson.title}`;
+      ticketPriority.textContent = `${lesson.priority} Priority`;
+      ticketPriority.className = `badge prio-${lesson.priority.toLowerCase()}`;
+      ticketSender.textContent = `From: ${lesson.sender}`;
+      ticketPrompt.innerHTML = formatInlineCode(lesson.prompt);
+      document.getElementById("btn-ticket-open-editor").textContent = `Open SQL Editor for Ticket #${lesson.id}`;
+      renderTicketList();
+      renderHints();
+    }
+
+    function selectLesson(id, broadcast = true) {
+      currentLessonId = id;
+      renderActiveLesson();
+      if (broadcast) sync.emit(MSG.LESSON_CHANGED, { scenarioId: currentScenario.id, lessonId: id });
+    }
+
+    async function switchScenario(scenarioId, broadcast = true) {
+      currentScenario = getScenario(scenarioId);
+      scenarioSelect.value = currentScenario.id;
+      currentLessonId = currentScenario.lessons[0].id;
+      updateScenarioChrome();
+      renderActiveLesson();
+      if (db) await db.close();
+      vfsBadge.textContent = "VFS: loading...";
+      vfsBadge.className = "badge vfs-loading";
+      db = await initCoffeeDB(currentScenario);
+      vfsBadge.textContent = `VFS: ${db.vfs}`;
+      vfsBadge.className = `badge vfs-${db.vfs}`;
+      if (broadcast) {
+        sync.emit(MSG.SCENARIO_CHANGED, { scenarioId: currentScenario.id, lessonId: currentLessonId });
+      }
+      showBanner(`Switched scenario to ${currentScenario.name}.`, "info");
+    }
+
+    scenarioSelect.addEventListener("change", () => switchScenario(scenarioSelect.value, true));
+    hints.onChange(renderHints);
+
+    sync.on(MSG.SCENARIO_CHANGED, async ({ scenarioId, lessonId }) => {
+      if (scenarioId && scenarioId !== currentScenario.id) {
+        await switchScenario(scenarioId, false);
+        if (lessonId) selectLesson(lessonId, false);
+      }
+    });
+
+    sync.on(MSG.LESSON_CHANGED, ({ lessonId }) => {
+      if (lessonId && lessonId !== currentLessonId) {
+        currentLessonId = lessonId;
+        renderActiveLesson();
+      }
+    });
+
+    sync.on(MSG.DB_MUTATED, async ({ action, solvedLessonId }) => {
+      if (solvedLessonId) {
+        solved.add(solvedLessonId);
+        renderTicketList();
+      }
+      if (!db || db.vfs === "opfs") return;
+      if (action === "reset") await db.reset();
+      else if (action === "seed_random" && currentScenario.hasRandomSales) await seedRandomSalesWithTax(db);
+      else if (action === "stage_csv" && currentScenario.hasCsvStaging) await loadWholesalerCsv(db);
+    });
+
+    document.getElementById("btn-hint-next").addEventListener("click", () => {
+      const lesson = getLesson(currentLessonId);
+      hints.revealNext(lesson.id, lesson.hints.length);
+    });
+    document.getElementById("btn-hint-all").addEventListener("click", () => {
+      const lesson = getLesson(currentLessonId);
+      hints.revealAll(lesson.id, lesson.hints.length);
+    });
+    document.getElementById("btn-hint-reset").addEventListener("click", () => {
+      hints.reset(currentLessonId);
+    });
+
+    function openEditorWindow() {
+      const url = `editor.html?scenario=${encodeURIComponent(currentScenario.id)}&lesson=${currentLessonId}`;
+      editorWin = window.open(url, "coffee-sql-editor", "width=1180,height=820");
+      if (editorWin) editorWin.focus();
+      else showBanner("Pop-up blocked — allow pop-ups or open editor.html manually.", "err");
+    }
+
+    document.getElementById("btn-open-editor").addEventListener("click", openEditorWindow);
+    document.getElementById("btn-ticket-open-editor").addEventListener("click", openEditorWindow);
+
+    document.getElementById("btn-reset-db").addEventListener("click", async () => {
+      if (!db) return;
+      await db.reset();
+      sync.emit(MSG.DB_MUTATED, { action: "reset" });
+      showBanner(`Database reset to clean ${currentScenario.name} seed data.`, "ok");
+    });
+
+    document.getElementById("btn-gen-sales").addEventListener("click", async () => {
+      if (!db) return;
+      const n = await seedRandomSalesWithTax(db);
+      sync.emit(MSG.DB_MUTATED, { action: "seed_random" });
+      showBanner(`Generated ${n} deterministic December sales rows (8.5% tax + kiosk NULLs).`, "ok");
+    });
+
+    document.getElementById("btn-load-csv").addEventListener("click", async () => {
+      if (!db) return;
+      const n = await loadWholesalerCsv(db);
+      sync.emit(MSG.DB_MUTATED, { action: "stage_csv" });
+      showBanner(`Loaded ${n} rows from wholesaler_catalog.csv into menu_staging (Ticket #106).`, "ok");
+    });
+
+    document.getElementById("btn-export-json").addEventListener("click", async () => {
+      if (!db) return;
+      const n = await exportMenuJson(db);
+      showBanner(`Exported ${n} active menu items to menu-active.json.`, "ok");
+    });
+
+    // Boot SQLite WASM
+    updateScenarioChrome();
+    renderActiveLesson();
+    try {
+      db = await initCoffeeDB(currentScenario);
+      vfsBadge.textContent = `VFS: ${db.vfs}`;
+      vfsBadge.className = `badge vfs-${db.vfs}`;
+      if (db.vfs === "memory") {
+        showBanner("Running with in-memory SQLite (start local python serve.py for persistent OPFS).", "info");
+      }
+    } catch (err) {
+      vfsBadge.textContent = "VFS: error";
+      vfsBadge.className = "badge prio-high";
+      showBanner(`Failed to initialize SQLite WASM: ${err.message}`, "err");
+    }
+  </script>
+</body>
+</html>

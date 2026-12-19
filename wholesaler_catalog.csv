@@ -1,0 +1,6 @@
+name,category,description,wholesale_cost
+Vanilla Bean Syrup,Addon,Organic vanilla flavoring syrup,2.20
+Red Sprinkles Jar,Addon,Holiday red sugar sprinkles,1.50
+Bad Price Item,Food,Should be rejected by validation,-1.00
+Espresso,Drink,Duplicate existing menu item,1.10
+Seasonal Cider,Drink,,2.00

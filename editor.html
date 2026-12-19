@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQL Editor — John's Coffee Company SQL Lab</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 id="ed-heading">SQL Editor — John's Coffee Company</h1>
+      <div id="active-ticket-sub" class="subtitle">Ticket #101</div>
+    </div>
+    <div class="badges">
+      <span id="vfs-badge" class="badge vfs-loading">VFS: loading...</span>
+      <a href="about.html" style="color:#f9f4ed;font-size:0.85rem;font-weight:600;text-decoration:none;border:1px solid #8a725e;padding:0.2rem 0.55rem;border-radius:6px;">About</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="layout">
+      <aside class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+          <h2 style="margin:0;">Live Schema</h2>
+          <button id="btn-refresh-schema" type="button" style="padding:0.2rem 0.5rem;font-size:0.8rem;">Refresh</button>
+        </div>
+        <div id="schema-sidebar">Loading schema...</div>
+      </aside>
+
+      <section class="panel">
+        <div class="ticket-meta">
+          <strong id="ed-ticket-title">Ticket #101</strong>
+          <span id="ed-ticket-prio" class="badge"></span>
+        </div>
+        <div id="ed-ticket-prompt" class="ticket-prompt"></div>
+
+        <label for="sql-input" style="font-weight:700;display:block;margin-bottom:0.35rem;">SQL Query (Ctrl+Enter to Run):</label>
+        <textarea id="sql-input" class="sql-editor" spellcheck="false"></textarea>
+
+        <div class="toolbar" style="margin-top:0.65rem;margin-bottom:0;">
+          <button id="btn-run" class="primary" type="button">Run SQL</button>
+          <button id="btn-check" class="success" type="button">Check Answer</button>
+          <button id="btn-starter" type="button">Load Starter SQL</button>
+          <button id="btn-stage-csv" type="button">Load CSV (#106)</button>
+          <button id="btn-reset" type="button">Reset DB</button>
+        </div>
+
+        <div id="ed-banner" class="status-banner"></div>
+        <div id="results-wrap" class="table-wrap" style="display:none;"></div>
+      </section>
+    </div>
+
+    <footer>&copy; 2026 John Hirst &middot; <a href="about.html">About</a> &middot; <a href="LICENSE">All Rights Reserved</a></footer>
+  </main>
+
+  <script type="module">
+    import { getScenario } from "./scenarios/index.js";
+    import { LabSync, MSG } from "./sync.js";
+    import {
+      initCoffeeDB,
+      seedRandomSalesWithTax,
+      loadWholesalerCsv,
+      getSchemaInfo,
+      gradeLesson,
+    } from "./app.js";
+
+    const sync = new LabSync();
+    let db = null;
+
+    const params = new URLSearchParams(window.location.search);
+    let currentScenario = getScenario(params.get("scenario") || "coffee");
+    let currentLessonId = parseInt(params.get("lesson") || String(currentScenario.lessons[0].id), 10);
+    if (!currentScenario.lessons.some((l) => l.id === currentLessonId)) {
+      currentLessonId = currentScenario.lessons[0].id;
+    }
+
+    const headingEl = document.getElementById("ed-heading");
+    const vfsBadge = document.getElementById("vfs-badge");
+    const subEl = document.getElementById("active-ticket-sub");
+    const titleEl = document.getElementById("ed-ticket-title");
+    const prioEl = document.getElementById("ed-ticket-prio");
+    const promptEl = document.getElementById("ed-ticket-prompt");
+    const sqlInput = document.getElementById("sql-input");
+    const banner = document.getElementById("ed-banner");
+    const resultsWrap = document.getElementById("results-wrap");
+    const schemaSidebar = document.getElementById("schema-sidebar");
+
+    function getLesson(id) {
+      return currentScenario.lessons.find((l) => l.id === id) || currentScenario.lessons[0];
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function formatInlineCode(text) {
+      return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+    }
+
+    function showBanner(text, kind = "info") {
+      banner.textContent = text;
+      banner.className = `status-banner show ${kind}`;
+    }
+
+    function renderResults({ columns, rows }) {
+      if (!columns || columns.length === 0) {
+        resultsWrap.style.display = "none";
+        resultsWrap.innerHTML = "";
+        return;
+      }
+      const thead = `<thead><tr>${columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>`;
+      const tbody = `<tbody>${rows.map((r) => `<tr>${r.map((cell) => (
+        cell === null || cell === undefined
+          ? '<td class="null-val">NULL</td>'
+          : `<td>${escapeHtml(cell)}</td>`
+      )).join("")}</tr>`).join("")}</tbody>`;
+      resultsWrap.innerHTML = `<table class="results">${thead}${tbody}</table>`;
+      resultsWrap.style.display = "block";
+    }
+
+    async function refreshSchema() {
+      if (!db) return;
+      const schema = await getSchemaInfo(db);
+      schemaSidebar.innerHTML = "";
+      for (const tbl of schema) {
+        const box = document.createElement("div");
+        box.className = "schema-table";
+        const colsHtml = tbl.columns.map((c) =>
+          `<li><span>${escapeHtml(c.name)}${c.pk ? " 🔑" : ""}</span><span class="col-type">${escapeHtml(c.type || "ANY")}</span></li>`
+        ).join("");
+        box.innerHTML = `<div class="schema-table-name"><span>${escapeHtml(tbl.name)}</span><span>(${tbl.rowCount})</span></div><ul class="schema-cols">${colsHtml}</ul>`;
+        schemaSidebar.appendChild(box);
+      }
+    }
+
+    function loadLesson(id) {
+      currentLessonId = id;
+      headingEl.textContent = `SQL Editor — ${currentScenario.name}`;
+      document.getElementById("btn-stage-csv").style.display = currentScenario.hasCsvStaging ? "" : "none";
+      const l = getLesson(id);
+      subEl.textContent = `${currentScenario.name} · Ticket #${l.id} — ${l.title}`;
+      titleEl.textContent = `Ticket #${l.id} — ${l.title}`;
+      prioEl.textContent = `${l.priority} Priority`;
+      prioEl.className = `badge prio-${l.priority.toLowerCase()}`;
+      promptEl.innerHTML = formatInlineCode(l.prompt);
+      sqlInput.value = l.starterSql;
+      banner.className = "status-banner";
+      resultsWrap.style.display = "none";
+    }
+
+    async function switchScenario(scenarioId, lessonId) {
+      currentScenario = getScenario(scenarioId);
+      if (db) await db.close();
+      vfsBadge.textContent = "VFS: loading...";
+      vfsBadge.className = "badge vfs-loading";
+      db = await initCoffeeDB(currentScenario);
+      vfsBadge.textContent = `VFS: ${db.vfs}`;
+      vfsBadge.className = `badge vfs-${db.vfs}`;
+      loadLesson(lessonId || currentScenario.lessons[0].id);
+      await refreshSchema();
+      showBanner(`Switched editor to ${currentScenario.name}.`, "info");
+    }
+
+    async function runSql() {
+      if (!db) return;
+      const sql = sqlInput.value.trim();
+      if (!sql) {
+        showBanner("Enter a SQL statement to run.", "info");
+        return;
+      }
+      try {
+        const res = await db.query(sql);
+        renderResults(res);
+        await refreshSchema();
+        const isMutation = /^\s*(INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|BEGIN)/i.test(sql);
+        if (isMutation) sync.emit(MSG.DB_MUTATED, { action: "sql" });
+        if (res.columns.length > 0) {
+          showBanner(`Returned ${res.rows.length} row(s).`, "ok");
+        } else {
+          showBanner("Statement executed successfully.", "ok");
+        }
+      } catch (err) {
+        resultsWrap.style.display = "none";
+        showBanner(`SQL Error: ${err.message}`, "err");
+      }
+    }
+
+    async function checkAnswer() {
+      if (!db) return;
+      const lesson = getLesson(currentLessonId);
+      const sql = sqlInput.value.trim();
+      try {
+        if (lesson.kind === "mutation" && sql) {
+          // If the user hasn't run their mutation yet, check current DB first; if not passing, run their SQL and re-check
+          const pre = await gradeLesson(db, lesson, sql);
+          if (!pre.pass) {
+            await db.exec(sql);
+            await refreshSchema();
+          }
+        }
+        const grade = await gradeLesson(db, lesson, sql);
+        if (grade.actual && grade.actual.columns.length > 0) renderResults(grade.actual);
+        await refreshSchema();
+        showBanner(grade.message, grade.pass ? "ok" : "err");
+        if (grade.pass) {
+          sync.emit(MSG.DB_MUTATED, { action: "graded", solvedLessonId: lesson.id });
+        }
+      } catch (err) {
+        showBanner(`Check Error: ${err.message}`, "err");
+      }
+    }
+
+    sync.on(MSG.SCENARIO_CHANGED, async ({ scenarioId, lessonId }) => {
+      if (scenarioId && scenarioId !== currentScenario.id) {
+        await switchScenario(scenarioId, lessonId);
+      }
+    });
+
+    sync.on(MSG.LESSON_CHANGED, async ({ scenarioId, lessonId }) => {
+      if (scenarioId && scenarioId !== currentScenario.id) {
+        await switchScenario(scenarioId, lessonId);
+      } else if (lessonId) {
+        loadLesson(lessonId);
+      }
+    });
+
+    sync.on(MSG.DB_MUTATED, async ({ action }) => {
+      if (!db) return;
+      if (db.vfs !== "opfs") {
+        if (action === "reset") await db.reset();
+        else if (action === "seed_random") await seedRandomSalesWithTax(db);
+        else if (action === "stage_csv") await loadWholesalerCsv(db);
+      }
+      await refreshSchema();
+      showBanner(`Synced DB update (${action || "external"}).`, "info");
+    });
+
+    document.getElementById("btn-run").addEventListener("click", runSql);
+    document.getElementById("btn-check").addEventListener("click", checkAnswer);
+    document.getElementById("btn-starter").addEventListener("click", () => {
+      sqlInput.value = getLesson(currentLessonId).starterSql;
+    });
+    document.getElementById("btn-refresh-schema").addEventListener("click", refreshSchema);
+    document.getElementById("btn-stage-csv").addEventListener("click", async () => {
+      if (!db) return;
+      const n = await loadWholesalerCsv(db);
+      await refreshSchema();
+      sync.emit(MSG.DB_MUTATED, { action: "stage_csv" });
+      showBanner(`Loaded ${n} rows from wholesaler_catalog.csv into menu_staging.`, "ok");
+    });
+    document.getElementById("btn-reset").addEventListener("click", async () => {
+      if (!db) return;
+      await db.reset();
+      await refreshSchema();
+      sync.emit(MSG.DB_MUTATED, { action: "reset" });
+      showBanner("Database reset to clean Day 1 seed data.", "ok");
+    });
+    sqlInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runSql();
+      }
+    });
+
+    loadLesson(currentLessonId);
+    try {
+      db = await initCoffeeDB(currentScenario);
+      vfsBadge.textContent = `VFS: ${db.vfs}`;
+      vfsBadge.className = `badge vfs-${db.vfs}`;
+      await refreshSchema();
+    } catch (err) {
+      vfsBadge.textContent = "VFS: error";
+      vfsBadge.className = "badge prio-high";
+      showBanner(`Failed to initialize SQLite WASM: ${err.message}`, "err");
+    }
+  </script>
+</body>
+</html>
