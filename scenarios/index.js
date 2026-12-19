@@ -2,11 +2,13 @@
 import { coffeeScenario } from "./coffee.js";
 import { birgittaScenario } from "./birgitta.js";
 import { britleyScenario } from "./britley.js";
+import { heltonScenario } from "./helton.js";
 
 export const SCENARIOS = [
   coffeeScenario,
   birgittaScenario,
   britleyScenario,
+  heltonScenario,
 ];
 
 export function getScenario(id) {
