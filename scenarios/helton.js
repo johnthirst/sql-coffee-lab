@@ -167,7 +167,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "High",
       kind: "query",
       prompt: "Most people export to Excel just to build a pivot table — but SQL can pivot natively! Turn `gear_sales` into one row per `dock` with columns `dock`, `q1`, `q2`, `q3`, `q4`, and `ytd_total` (rounded to 2 decimals, `0.0` for missing quarters). Order by `dock`.",
-      starterSql: "-- Pivot rows into quarterly columns using conditional aggregation\nSELECT\n  dock,\n  ROUND(COALESCE(SUM(CASE WHEN quarter = 'Q1' THEN amount END), 0.0), 2) AS q1,\n  ROUND(COALESCE(SUM(CASE WHEN quarter = 'Q2' THEN amount END), 0.0), 2) AS q2,\n  ROUND(COALESCE(SUM(CASE WHEN quarter = 'Q3' THEN amount END), 0.0), 2) AS q3,\n  ROUND(COALESCE(SUM(CASE WHEN quarter = 'Q4' THEN amount END), 0.0), 2) AS q4,\n  ROUND(SUM(amount), 2) AS ytd_total\nFROM gear_sales\nGROUP BY dock\nORDER BY dock;",
+      starterSql: "-- TODO: Pivot gear_sales into q1, q2, q3, q4, and ytd_total columns per dock\nSELECT\n  dock,\n  ROUND(COALESCE(SUM(CASE WHEN quarter = 'Q1' THEN amount END), 0.0), 2) AS q1\n  -- TODO: add q2, q3, q4, and ytd_total\nFROM gear_sales\nGROUP BY dock\nORDER BY dock;",
       hints: [
         "Use `GROUP BY dock` and one `SUM(CASE WHEN quarter = 'Q1' THEN amount END)` (or `SUM(amount) FILTER (WHERE quarter = 'Q1')`) per quarter.",
         "Wrap each quarter in `COALESCE(..., 0.0)` and `ROUND(..., 2)` so South Marina's missing Q3 displays `0` instead of `NULL`.",
@@ -182,7 +182,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "Medium",
       kind: "query",
       prompt: "The inverse of a pivot! Someone imported a wide spreadsheet into `seasonal_budgets(dept, q1, q2, q3)`. Unpivot it into normalized `(dept, quarter, budget)` rows with `quarter` values `'Q1'`, `'Q2'`, `'Q3'`, ordered by `dept, quarter`.",
-      starterSql: "-- Unpivot wide columns back into tidy rows with UNION ALL\nSELECT dept, 'Q1' AS quarter, q1 AS budget FROM seasonal_budgets\nUNION ALL\nSELECT dept, 'Q2' AS quarter, q2 AS budget FROM seasonal_budgets\nUNION ALL\nSELECT dept, 'Q3' AS quarter, q3 AS budget FROM seasonal_budgets\nORDER BY dept, quarter;",
+      starterSql: "-- TODO: Unpivot q1, q2, and q3 from seasonal_budgets using UNION ALL\nSELECT dept, 'Q1' AS quarter, q1 AS budget FROM seasonal_budgets\n-- TODO: UNION ALL for Q2 and Q3\nORDER BY dept, quarter;",
       hints: [
         "Write one `SELECT dept, 'Q1' AS quarter, q1 AS budget FROM seasonal_budgets` per quarter column.",
         "Combine all three with `UNION ALL` (faster than `UNION` because no deduplication is needed).",
@@ -197,7 +197,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "High",
       kind: "query",
       prompt: "Trees and hierarchies stump many SQL users! Use `WITH RECURSIVE` on `crew` to walk from the Harbor Master (`skipper_id IS NULL`, `depth = 0`) down to every crew member. Return `crew_id`, `name`, `depth`, and `chain` (like `'Greg > Ben > Dan > Frank'`), ordered by `depth, crew_id`.",
-      starterSql: "-- Walk a parent-child hierarchy with a recursive CTE\nWITH RECURSIVE tree AS (\n  SELECT crew_id, name, 0 AS depth, name AS chain\n  FROM crew\n  WHERE skipper_id IS NULL\n  UNION ALL\n  SELECT c.crew_id, c.name, t.depth + 1, t.chain || ' > ' || c.name\n  FROM crew c\n  INNER JOIN tree t ON c.skipper_id = t.crew_id\n)\nSELECT crew_id, name, depth, chain\nFROM tree\nORDER BY depth, crew_id;",
+      starterSql: "-- TODO: Complete the recursive CTE to walk from skipper_id IS NULL down the crew\nWITH RECURSIVE tree AS (\n  SELECT crew_id, name, 0 AS depth, name AS chain\n  FROM crew\n  WHERE skipper_id IS NULL\n  -- TODO: UNION ALL recursive member joining crew.skipper_id = tree.crew_id\n)\nSELECT crew_id, name, depth, chain\nFROM tree\nORDER BY depth, crew_id;",
       hints: [
         "Anchor member: `SELECT crew_id, name, 0 AS depth, name AS chain FROM crew WHERE skipper_id IS NULL`.",
         "Recursive member: join `crew c` to `tree t ON c.skipper_id = t.crew_id`, incrementing `t.depth + 1` and appending `' > ' || c.name`.",
@@ -212,7 +212,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "High",
       kind: "query",
       prompt: "Classic SQL puzzle: find contiguous multi-day fishing streaks in `fishing_logs`! Subtract `ROW_NUMBER() OVER (PARTITION BY angler ORDER BY day_num)` from `day_num` — consecutive days share the exact same island key! Return `angler`, `MIN(trip_date) AS streak_start`, `MAX(trip_date) AS streak_end`, and `COUNT(*) AS streak_days`, ordered by `angler, streak_start`.",
-      starterSql: "-- Gaps & Islands: day_num - ROW_NUMBER() stays constant across consecutive days\nWITH tagged AS (\n  SELECT\n    angler,\n    trip_date,\n    day_num - ROW_NUMBER() OVER (PARTITION BY angler ORDER BY day_num) AS grp\n  FROM fishing_logs\n)\nSELECT\n  angler,\n  MIN(trip_date) AS streak_start,\n  MAX(trip_date) AS streak_end,\n  COUNT(*) AS streak_days\nFROM tagged\nGROUP BY angler, grp\nORDER BY angler, streak_start;",
+      starterSql: "-- TODO: Use day_num - ROW_NUMBER() OVER (PARTITION BY angler ORDER BY day_num) to group streaks\nSELECT angler, trip_date, day_num\nFROM fishing_logs\nORDER BY angler, day_num;",
       hints: [
         "When `day_num` is 1, 2, 3 and `ROW_NUMBER()` is 1, 2, 3, their difference is 0, 0, 0. After a gap (day 6, 7 vs row 4, 5), the difference jumps to 2, 2!",
         "Group by `(angler, grp)` to collapse each streak into `(streak_start, streak_end, streak_days)`.",
@@ -227,7 +227,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "Medium",
       kind: "query",
       prompt: "Most people stop at `OVER (ORDER BY ...)` and never learn window frame clauses! Compute a 3-day rolling revenue average on `daily_catch` using `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`. Return `catch_date`, `revenue`, and `ROUND(AVG(revenue) OVER (...), 2) AS ma3`, ordered by `catch_date`.",
-      starterSql: "-- Window frame: average the current row plus the 2 preceding rows\nSELECT\n  catch_date,\n  revenue,\n  ROUND(\n    AVG(revenue) OVER (\n      ORDER BY catch_date\n      ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\n    ),\n    2\n  ) AS ma3\nFROM daily_catch\nORDER BY catch_date;",
+      starterSql: "-- TODO: Add a 3-day rolling average (ma3) using ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\nSELECT\n  catch_date,\n  revenue\nFROM daily_catch\nORDER BY catch_date;",
       hints: [
         "Inside `OVER (...)`, specify `ORDER BY catch_date ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`.",
         "Wrap `AVG(revenue) OVER (...)` in `ROUND(..., 2)` and alias as `ma3`.",
@@ -242,7 +242,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "Low",
       kind: "query",
       prompt: "Bucket the 8 days in `daily_catch` into 4 revenue quartiles (1 = quietest, 4 = biggest haul) using `NTILE(4) OVER (ORDER BY revenue, catch_date)`. Return `catch_date`, `revenue`, and `quartile`, ordered by `quartile, revenue, catch_date`.",
-      starterSql: "-- NTILE(4) divides an ordered result set into 4 equal buckets\nSELECT\n  catch_date,\n  revenue,\n  NTILE(4) OVER (ORDER BY revenue, catch_date) AS quartile\nFROM daily_catch\nORDER BY quartile, revenue, catch_date;",
+      starterSql: "-- TODO: Add NTILE(4) OVER (ORDER BY revenue, catch_date) AS quartile\nSELECT\n  catch_date,\n  revenue\nFROM daily_catch\nORDER BY revenue, catch_date;",
       hints: [
         "Use `NTILE(4) OVER (ORDER BY revenue, catch_date) AS quartile`.",
         "Sort the final output by `quartile, revenue, catch_date`.",
@@ -257,7 +257,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "Medium",
       kind: "query",
       prompt: "Almost everyone knows `UNION`, but few use `EXCEPT` or `INTERSECT`! Find boats in `season_buyers` that bought bait in `'Q1'` but NOT in `'Q2'` using `EXCEPT`, ordered by `boat_name`.",
-      starterSql: "-- EXCEPT returns rows in the first SELECT that do not appear in the second\nSELECT boat_name FROM season_buyers WHERE quarter = 'Q1'\nEXCEPT\nSELECT boat_name FROM season_buyers WHERE quarter = 'Q2'\nORDER BY boat_name;",
+      starterSql: "-- TODO: Use EXCEPT to find Q1 boats that did NOT buy in Q2\nSELECT boat_name FROM season_buyers WHERE quarter = 'Q1'\nORDER BY boat_name;",
       hints: [
         "Write two `SELECT boat_name FROM season_buyers WHERE quarter = ...` queries.",
         "Connect them with `EXCEPT` and add `ORDER BY boat_name` at the end.",
@@ -272,7 +272,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "High",
       kind: "mutation",
       prompt: "Instead of checking `SELECT` then branching between `INSERT` and `UPDATE`, use SQL's `UPSERT`! Upsert two incoming shipment rows into `tackle_stock`: `('TK-02', 'Braided Line 30lb', 8)` (which ALREADY exists — add `excluded.qty` so 5 + 8 = 13) and `('TK-03', 'Jighead Assortment', 50)` (new SKU).",
-      starterSql: "-- Atomic UPSERT: inserts new SKUs and adds to qty on primary key conflict\nINSERT INTO tackle_stock (sku, item_name, qty) VALUES\n  ('TK-02', 'Braided Line 30lb', 8),\n  ('TK-03', 'Jighead Assortment', 50)\nON CONFLICT(sku) DO UPDATE SET\n  qty = tackle_stock.qty + excluded.qty;\n\nSELECT sku, item_name, qty FROM tackle_stock ORDER BY sku;",
+      starterSql: "-- TODO: Write an INSERT ... ON CONFLICT(sku) DO UPDATE statement for TK-02 (+8) and TK-03 (50)\nSELECT sku, item_name, qty FROM tackle_stock ORDER BY sku;",
       hints: [
         "Use `INSERT INTO tackle_stock (sku, item_name, qty) VALUES (...) ON CONFLICT(sku) DO UPDATE SET qty = tackle_stock.qty + excluded.qty;`.",
         "`excluded` refers to the incoming row that collided with the primary key `sku`.",
@@ -395,7 +395,7 @@ INSERT INTO vessel_checks (vessel, passed, total) VALUES
       priority: "High",
       kind: "mutation",
       prompt: "The #1 production disaster in SQL is running `UPDATE` without a `WHERE` clause (overwriting every row in the table!). Give **only** `Cara` (`name = 'Cara'`) a `bonus` of `750.00` inside a `BEGIN TRANSACTION; ... COMMIT;` block — leaving the rest of the crew untouched.",
-      starterSql: "-- SAFE HABIT: Preview with SELECT first, then UPDATE with WHERE inside a transaction!\n-- (NEVER run: UPDATE crew SET bonus = 750.00; -- that overwrites ALL 6 rows!)\nSELECT crew_id, name, bonus FROM crew WHERE name = 'Cara';\n\nBEGIN TRANSACTION;\nUPDATE crew SET bonus = 750.00 WHERE name = 'Cara';\nCOMMIT;\n\nSELECT crew_id, name, bonus FROM crew ORDER BY crew_id;",
+      starterSql: "-- SAFE HABIT: Preview Cara's row first, then write a scoped UPDATE inside a transaction!\n-- (NEVER run: UPDATE crew SET bonus = 750.00; -- that overwrites ALL 6 rows!)\nSELECT crew_id, name, bonus FROM crew WHERE name = 'Cara';\n\n-- TODO: BEGIN TRANSACTION; UPDATE crew SET bonus = 750.00 WHERE ...; COMMIT;",
       hints: [
         "Preview with `SELECT crew_id, name, bonus FROM crew WHERE name = 'Cara';` first.",
         "Run `BEGIN TRANSACTION; UPDATE crew SET bonus = 750.00 WHERE name = 'Cara'; COMMIT;`.",
