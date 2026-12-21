@@ -4,6 +4,7 @@ import { birgittaScenario } from "./birgitta.js";
 import { britleyScenario } from "./britley.js";
 import { heltonScenario } from "./helton.js";
 import { flavioScenario } from "./flavio.js";
+import { eyebmmmScenario } from "./eyebmmm.js";
 
 export const SCENARIOS = [
   coffeeScenario,
@@ -11,6 +12,7 @@ export const SCENARIOS = [
   britleyScenario,
   heltonScenario,
   flavioScenario,
+  eyebmmmScenario,
 ];
 
 export function getScenario(id) {
