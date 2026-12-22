@@ -131,7 +131,7 @@ export function translateIbmiSql(sql) {
       }
       if (a.KEY_DATA) conds.push(`key_data = '${a.KEY_DATA}'`);
       const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
-      return `(SELECT * FROM data_queue_entries${where})`;
+      return `(SELECT * FROM qsys2_data_queue_entries${where})`;
     }
   );
 
@@ -146,7 +146,7 @@ export function translateIbmiSql(sql) {
         conds.push(`data_area_library = '${a.DATA_AREA_LIBRARY}'`);
       }
       const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
-      return `(SELECT * FROM data_area_info${where})`;
+      return `(SELECT * FROM qsys2_data_area_info${where})`;
     }
   );
 
@@ -161,15 +161,15 @@ export function translateIbmiSql(sql) {
       if (a.OBJTYPELIST && a.OBJTYPELIST !== "*ALL") conds.push(`objtype = '${a.OBJTYPELIST}'`);
       if (a.OBJECT_NAME && a.OBJECT_NAME !== "*ALL") conds.push(`objname = '${a.OBJECT_NAME}'`);
       const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
-      return `(SELECT * FROM object_statistics${where})`;
+      return `(SELECT * FROM qsys2_object_statistics${where})`;
     }
   );
 
-  // 4. Bare QSYS2.<view> references
-  out = out.replace(/\bQSYS2\.OUTPUT_QUEUE_ENTRIES_BASIC\b/gi, "output_queue_entries");
+  // 4. Bare QSYS2.<view> references -> qsys2_<view>
+  out = out.replace(/\bQSYS2\.OUTPUT_QUEUE_ENTRIES_BASIC\b/gi, "qsys2_output_queue_entries");
   out = out.replace(
     /\bQSYS2\.(DATA_AREA_INFO|DATA_QUEUE_INFO|DATA_QUEUE_ENTRIES|OBJECT_STATISTICS|USER_INFO|OUTPUT_QUEUE_ENTRIES)\b/gi,
-    (_, tbl) => tbl.toLowerCase()
+    (_, tbl) => `qsys2_${tbl.toLowerCase()}`
   );
 
   return out;
