@@ -7,6 +7,7 @@ export const eyebmmmScenario = {
   name: "Eye-B-Mmm Store",
   tagline: "IBM i QSYS2 SQL Services: Data Areas, Data Queues & System Objects",
   dbFile: "eyebmmm-lab.sqlite3",
+  translateIbmiSql: true,
   hasRandomSales: false,
   hasCsvStaging: false,
   hasMenuExport: false,
@@ -139,18 +140,18 @@ INSERT INTO output_queue_entries (output_queue_library, output_queue_name, spool
   lessons: [
     {
       id: 601,
-      title: "Query *CHAR Data Areas (DATA_AREA_INFO)",
+      title: "Query *CHAR Data Areas (QSYS2.DATA_AREA_INFO)",
       sender: "IBM i Ops",
       priority: "High",
       kind: "query",
-      prompt: "Like `QSYS2.DATA_AREA_INFO` on IBM i, query `data_area_info` for all `*CHAR` data areas in library `'EYEBMMMLIB'`. Return `data_area_name, data_area_type, length, data_area_value`, ordered by `data_area_name`.",
-      starterSql: "-- TODO: Filter data_area_info by library 'EYEBMMMLIB' and type '*CHAR'\nSELECT data_area_name, data_area_type, length, data_area_value\nFROM data_area_info\nORDER BY data_area_name;",
+      prompt: "Query `QSYS2.DATA_AREA_INFO` for all `*CHAR` data areas in library `'EYEBMMMLIB'`. Return `DATA_AREA_NAME, DATA_AREA_TYPE, LENGTH, DATA_AREA_VALUE`, ordered by `DATA_AREA_NAME`.",
+      starterSql: "-- TODO: Filter QSYS2.DATA_AREA_INFO by library 'EYEBMMMLIB' and type '*CHAR'\nSELECT DATA_AREA_NAME, DATA_AREA_TYPE, LENGTH, DATA_AREA_VALUE\nFROM QSYS2.DATA_AREA_INFO\nORDER BY DATA_AREA_NAME;",
       hints: [
-        "Filter with `WHERE data_area_library = 'EYEBMMMLIB' AND data_area_type = '*CHAR'`.",
-        "On a real IBM i, you run this exact same query against `QSYS2.DATA_AREA_INFO`!",
-        "Full query: `SELECT data_area_name, data_area_type, length, data_area_value FROM data_area_info WHERE data_area_library = 'EYEBMMMLIB' AND data_area_type = '*CHAR' ORDER BY data_area_name;`"
+        "Filter with `WHERE DATA_AREA_LIBRARY = 'EYEBMMMLIB' AND DATA_AREA_TYPE = '*CHAR'`.",
+        "This exact query runs unchanged on a real IBM i (like PUB400)!",
+        "Full query: `SELECT DATA_AREA_NAME, DATA_AREA_TYPE, LENGTH, DATA_AREA_VALUE FROM QSYS2.DATA_AREA_INFO WHERE DATA_AREA_LIBRARY = 'EYEBMMMLIB' AND DATA_AREA_TYPE = '*CHAR' ORDER BY DATA_AREA_NAME;`"
       ],
-      expectedSql: "SELECT data_area_name, data_area_type, length, data_area_value FROM data_area_info WHERE data_area_library = 'EYEBMMMLIB' AND data_area_type = '*CHAR' ORDER BY data_area_name;"
+      expectedSql: "SELECT DATA_AREA_NAME, DATA_AREA_TYPE, LENGTH, DATA_AREA_VALUE FROM QSYS2.DATA_AREA_INFO WHERE DATA_AREA_LIBRARY = 'EYEBMMMLIB' AND DATA_AREA_TYPE = '*CHAR' ORDER BY DATA_AREA_NAME;"
     },
     {
       id: 602,
@@ -184,33 +185,33 @@ INSERT INTO output_queue_entries (output_queue_library, output_queue_name, spool
     },
     {
       id: 604,
-      title: "Data Queue Backlog Audit (DATA_QUEUE_INFO)",
+      title: "Data Queue Backlog Audit (QSYS2.DATA_QUEUE_INFO)",
       sender: "Middleware Team",
       priority: "High",
       kind: "query",
-      prompt: "Check `data_queue_info` (mirrors `QSYS2.DATA_QUEUE_INFO`) for queues that currently have pending messages (`current_messages > 0`). Return `data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length`, ordered by `current_messages DESC, data_queue_name`.",
-      starterSql: "-- TODO: Filter data_queue_info where current_messages > 0\nSELECT data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length\nFROM data_queue_info\nORDER BY data_queue_name;",
+      prompt: "Query `QSYS2.DATA_QUEUE_INFO` for queues with pending messages (`CURRENT_MESSAGES > 0`). Return `DATA_QUEUE_NAME, DATA_QUEUE_LIBRARY, SEQUENCE, CURRENT_MESSAGES, MAXIMUM_MESSAGE_LENGTH`, ordered by `CURRENT_MESSAGES DESC, DATA_QUEUE_NAME`.",
+      starterSql: "-- TODO: Filter QSYS2.DATA_QUEUE_INFO where CURRENT_MESSAGES > 0\nSELECT DATA_QUEUE_NAME, DATA_QUEUE_LIBRARY, SEQUENCE, CURRENT_MESSAGES, MAXIMUM_MESSAGE_LENGTH\nFROM QSYS2.DATA_QUEUE_INFO\nORDER BY DATA_QUEUE_NAME;",
       hints: [
-        "Add `WHERE current_messages > 0`.",
-        "Sort busiest queues first with `ORDER BY current_messages DESC, data_queue_name`.",
-        "Full query: `SELECT data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length FROM data_queue_info WHERE current_messages > 0 ORDER BY current_messages DESC, data_queue_name;`"
+        "Add `WHERE CURRENT_MESSAGES > 0`.",
+        "Sort busiest queues first with `ORDER BY CURRENT_MESSAGES DESC, DATA_QUEUE_NAME`.",
+        "Full query: `SELECT DATA_QUEUE_NAME, DATA_QUEUE_LIBRARY, SEQUENCE, CURRENT_MESSAGES, MAXIMUM_MESSAGE_LENGTH FROM QSYS2.DATA_QUEUE_INFO WHERE CURRENT_MESSAGES > 0 ORDER BY CURRENT_MESSAGES DESC, DATA_QUEUE_NAME;`"
       ],
-      expectedSql: "SELECT data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length FROM data_queue_info WHERE current_messages > 0 ORDER BY current_messages DESC, data_queue_name;"
+      expectedSql: "SELECT DATA_QUEUE_NAME, DATA_QUEUE_LIBRARY, SEQUENCE, CURRENT_MESSAGES, MAXIMUM_MESSAGE_LENGTH FROM QSYS2.DATA_QUEUE_INFO WHERE CURRENT_MESSAGES > 0 ORDER BY CURRENT_MESSAGES DESC, DATA_QUEUE_NAME;"
     },
     {
       id: 605,
-      title: "Peek VIP Keyed Data Queue Messages",
+      title: "Peek VIP Messages (TABLE(QSYS2.DATA_QUEUE_ENTRIES))",
       sender: "E-Commerce Ops",
       priority: "High",
       kind: "query",
-      prompt: "Without removing messages (non-destructive peek, like `QSYS2.DATA_QUEUE_ENTRIES`), list all entries in `'ORDERQ'` whose `key_data` starts with `'VIP'`. Return `ordinal_position, key_data, message_data, enqueue_timestamp`, ordered by `ordinal_position`.",
-      starterSql: "-- TODO: Filter data_queue_entries for ORDERQ and VIP keys\nSELECT ordinal_position, key_data, message_data, enqueue_timestamp\nFROM data_queue_entries\nORDER BY ordinal_position;",
+      prompt: "Use IBM i's `TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'))` to non-destructively peek messages whose `KEY_DATA` starts with `'VIP'`. Return `ORDINAL_POSITION, KEY_DATA, MESSAGE_DATA, ENQUEUE_TIMESTAMP`, ordered by `ORDINAL_POSITION`.",
+      starterSql: "-- TODO: Add WHERE KEY_DATA LIKE 'VIP%' using TABLE(QSYS2.DATA_QUEUE_ENTRIES(...))\nSELECT ORDINAL_POSITION, KEY_DATA, MESSAGE_DATA, ENQUEUE_TIMESTAMP\nFROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(\n    DATA_QUEUE         => 'ORDERQ',\n    DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'\n))\nORDER BY ORDINAL_POSITION;",
       hints: [
-        "Filter with `WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%'`.",
-        "Order by `ordinal_position` to preserve queue order.",
-        "Full query: `SELECT ordinal_position, key_data, message_data, enqueue_timestamp FROM data_queue_entries WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%' ORDER BY ordinal_position;`"
+        "Use `FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'))`.",
+        "Filter with `WHERE KEY_DATA LIKE 'VIP%'` and `ORDER BY ORDINAL_POSITION`.",
+        "Full query: `SELECT ORDINAL_POSITION, KEY_DATA, MESSAGE_DATA, ENQUEUE_TIMESTAMP FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB')) WHERE KEY_DATA LIKE 'VIP%' ORDER BY ORDINAL_POSITION;`"
       ],
-      expectedSql: "SELECT ordinal_position, key_data, message_data, enqueue_timestamp FROM data_queue_entries WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%' ORDER BY ordinal_position;"
+      expectedSql: "SELECT ORDINAL_POSITION, KEY_DATA, MESSAGE_DATA, ENQUEUE_TIMESTAMP FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB')) WHERE KEY_DATA LIKE 'VIP%' ORDER BY ORDINAL_POSITION;"
     },
     {
       id: 606,

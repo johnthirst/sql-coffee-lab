@@ -103,6 +103,79 @@ INSERT INTO sales (salesid, item_id, qty, subtotal, tax, total, sale_date) VALUE
 export const DB_FILENAME = "file:johns-coffee-lab.sqlite3?vfs=opfs";
 
 /**
+ * Translates IBM i QSYS2 view names and TABLE(QSYS2.<fn>(PARAM => 'VAL', ...))
+ * table-function calls into equivalent SQLite subqueries for the Eye-B-Mmm Store lab.
+ */
+export function translateIbmiSql(sql) {
+  if (!sql || !/qsys2\./i.test(sql)) return sql;
+
+  const parseNamedArgs = (argStr) => {
+    const out = {};
+    const re = /([A-Za-z_][A-Za-z0-9_]*)\s*=>\s*'((?:''|[^'])*)'/g;
+    let m;
+    while ((m = re.exec(argStr)) !== null) {
+      out[m[1].toUpperCase()] = m[2];
+    }
+    return out;
+  };
+
+  // 1. TABLE(QSYS2.DATA_QUEUE_ENTRIES(...))
+  let out = sql.replace(
+    /\bTABLE\s*\(\s*QSYS2\.DATA_QUEUE_ENTRIES\s*\(([\s\S]*?)\)\s*\)/gi,
+    (_, args) => {
+      const a = parseNamedArgs(args);
+      const conds = [];
+      if (a.DATA_QUEUE) conds.push(`data_queue_name = '${a.DATA_QUEUE}'`);
+      if (a.DATA_QUEUE_LIBRARY && a.DATA_QUEUE_LIBRARY !== "*LIBL" && a.DATA_QUEUE_LIBRARY !== "*CURLIB") {
+        conds.push(`data_queue_library = '${a.DATA_QUEUE_LIBRARY}'`);
+      }
+      if (a.KEY_DATA) conds.push(`key_data = '${a.KEY_DATA}'`);
+      const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
+      return `(SELECT * FROM data_queue_entries${where})`;
+    }
+  );
+
+  // 2. TABLE(QSYS2.DATA_AREA_INFO(...))
+  out = out.replace(
+    /\bTABLE\s*\(\s*QSYS2\.DATA_AREA_INFO\s*\(([\s\S]*?)\)\s*\)/gi,
+    (_, args) => {
+      const a = parseNamedArgs(args);
+      const conds = [];
+      if (a.DATA_AREA_NAME) conds.push(`data_area_name = '${a.DATA_AREA_NAME}'`);
+      if (a.DATA_AREA_LIBRARY && a.DATA_AREA_LIBRARY !== "*LIBL" && a.DATA_AREA_LIBRARY !== "*CURLIB") {
+        conds.push(`data_area_library = '${a.DATA_AREA_LIBRARY}'`);
+      }
+      const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
+      return `(SELECT * FROM data_area_info${where})`;
+    }
+  );
+
+  // 3. TABLE(QSYS2.OBJECT_STATISTICS(...))
+  out = out.replace(
+    /\bTABLE\s*\(\s*QSYS2\.OBJECT_STATISTICS\s*\(([\s\S]*?)\)\s*\)/gi,
+    (_, args) => {
+      const a = parseNamedArgs(args);
+      const conds = [];
+      const lib = a.OBJECT_SCHEMA || a.LIBRARY_NAME;
+      if (lib && lib !== "*LIBL" && lib !== "*ALLUSR") conds.push(`objlib = '${lib}'`);
+      if (a.OBJTYPELIST && a.OBJTYPELIST !== "*ALL") conds.push(`objtype = '${a.OBJTYPELIST}'`);
+      if (a.OBJECT_NAME && a.OBJECT_NAME !== "*ALL") conds.push(`objname = '${a.OBJECT_NAME}'`);
+      const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
+      return `(SELECT * FROM object_statistics${where})`;
+    }
+  );
+
+  // 4. Bare QSYS2.<view> references
+  out = out.replace(/\bQSYS2\.OUTPUT_QUEUE_ENTRIES_BASIC\b/gi, "output_queue_entries");
+  out = out.replace(
+    /\bQSYS2\.(DATA_AREA_INFO|DATA_QUEUE_INFO|DATA_QUEUE_ENTRIES|OBJECT_STATISTICS|USER_INFO|OUTPUT_QUEUE_ENTRIES)\b/gi,
+    (_, tbl) => tbl.toLowerCase()
+  );
+
+  return out;
+}
+
+/**
  * Unified async wrapper over either SQLite WASM Worker1 (OPFS) or main-thread in-memory DB.
  */
 export class CoffeeDB {
@@ -125,12 +198,13 @@ export class CoffeeDB {
   }
 
   async query(sql, bind = null) {
+    const runSql = this.scenario && this.scenario.translateIbmiSql ? translateIbmiSql(sql) : sql;
     if (this.promiser) {
       const columnNames = [];
       const rows = [];
       const args = {
         dbId: this.dbId,
-        sql,
+        sql: runSql,
         rowMode: "array",
         columnNames,
         resultRows: rows,
@@ -145,7 +219,7 @@ export class CoffeeDB {
     const columnNames = [];
     const rows = [];
     this.memDb.exec({
-      sql,
+      sql: runSql,
       bind: bind || undefined,
       rowMode: "array",
       columnNames,
