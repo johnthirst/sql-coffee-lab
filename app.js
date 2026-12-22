@@ -107,7 +107,7 @@ export const DB_FILENAME = "file:johns-coffee-lab.sqlite3?vfs=opfs";
  * table-function calls into equivalent SQLite subqueries for the Eye-B-Mmm Store lab.
  */
 export function translateIbmiSql(sql) {
-  if (!sql || !/qsys2\./i.test(sql)) return sql;
+  if (!sql || !/(qsys2|systools)\./i.test(sql)) return sql;
 
   const parseNamedArgs = (argStr) => {
     const out = {};
@@ -165,12 +165,13 @@ export function translateIbmiSql(sql) {
     }
   );
 
-  // 4. Bare QSYS2.<view> references -> qsys2_<view>
+  // 4. Bare QSYS2.<view> & SYSTOOLS.<view> references -> qsys2_<view> / systools_<view>
   out = out.replace(/\bQSYS2\.OUTPUT_QUEUE_ENTRIES_BASIC\b/gi, "qsys2_output_queue_entries");
   out = out.replace(
     /\bQSYS2\.(DATA_AREA_INFO|DATA_QUEUE_INFO|DATA_QUEUE_ENTRIES|OBJECT_STATISTICS|USER_INFO|OUTPUT_QUEUE_ENTRIES)\b/gi,
     (_, tbl) => `qsys2_${tbl.toLowerCase()}`
   );
+  out = out.replace(/\bSYSTOOLS\.GROUP_PTF_CURRENCY\b/gi, "systools_group_ptf_currency");
 
   return out;
 }

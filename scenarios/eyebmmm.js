@@ -13,6 +13,7 @@ export const eyebmmmScenario = {
   hasMenuExport: false,
   dropSql: `
 PRAGMA foreign_keys = OFF;
+DROP TABLE IF EXISTS systools_group_ptf_currency;
 DROP TABLE IF EXISTS qsys2_output_queue_entries;
 DROP TABLE IF EXISTS qsys2_user_info;
 DROP TABLE IF EXISTS qsys2_object_statistics;
@@ -56,7 +57,7 @@ CREATE TABLE IF NOT EXISTS qsys2_data_queue_entries (
   ordinal_position INTEGER NOT NULL,
   key_data TEXT,
   message_data TEXT NOT NULL,
-  enqueue_timestamp TEXT NOT NULL,
+  message_enqueue_timestamp TEXT NOT NULL,
   sender_job_name TEXT NOT NULL,
   PRIMARY KEY (data_queue_library, data_queue_name, ordinal_position),
   FOREIGN KEY (data_queue_library, data_queue_name) REFERENCES qsys2_data_queue_info(data_queue_library, data_queue_name)
@@ -95,6 +96,13 @@ CREATE TABLE IF NOT EXISTS qsys2_output_queue_entries (
   size_kb INTEGER NOT NULL,
   create_timestamp TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS systools_group_ptf_currency (
+  ptf_group_id TEXT PRIMARY KEY,
+  ptf_group_title TEXT NOT NULL,
+  ptf_group_level_installed INTEGER NOT NULL,
+  ptf_group_level_available INTEGER NOT NULL,
+  ptf_group_currency TEXT NOT NULL
+);
 `,
   seedSql: `
 INSERT INTO qsys2_data_area_info (data_area_name, data_area_library, data_area_type, length, decimal_positions, data_area_value, text_description) VALUES
@@ -110,7 +118,7 @@ INSERT INTO qsys2_data_queue_info (data_queue_name, data_queue_library, data_que
   ('AUDITQ',   'EYEBMMMLIB', 'STANDARD', 'FIFO',  128,  0, 2, 'Security and price-change audit events'),
   ('PRINTERQ', 'EYEBMMMLIB', 'STANDARD', 'FIFO',   64,  0, 0, 'Warehouse label printer notifications');
 
-INSERT INTO qsys2_data_queue_entries (data_queue_library, data_queue_name, ordinal_position, key_data, message_data, enqueue_timestamp, sender_job_name) VALUES
+INSERT INTO qsys2_data_queue_entries (data_queue_library, data_queue_name, ordinal_position, key_data, message_data, message_enqueue_timestamp, sender_job_name) VALUES
   ('EYEBMMMLIB', 'ORDERQ', 1, 'VIP-000101', 'ORD=104821;CUST=GRACE;AMT=499.95', '2026-12-20 08:12:04', '341205/QTMHHTTP/WEBSHOP'),
   ('EYEBMMMLIB', 'ORDERQ', 2, 'STD-000102', 'ORD=104822;CUST=LARRY;AMT=42.50',  '2026-12-20 08:14:19', '341205/QTMHHTTP/WEBSHOP'),
   ('EYEBMMMLIB', 'ORDERQ', 3, 'VIP-000103', 'ORD=104823;CUST=SONIA;AMT=1250.00','2026-12-20 08:19:51', '341205/QTMHHTTP/WEBSHOP'),
@@ -142,6 +150,15 @@ INSERT INTO qsys2_output_queue_entries (output_queue_library, output_queue_name,
   ('EYEBMMMLIB', 'HOLDQ',    'GLDETAIL',  'NIGHTJOB', 'HLD', 1240, 6180, '2026-12-18 03:00:45'),
   ('EYEBMMMLIB', 'HOLDQ',    'ERRDUMP',   'OLDADMIN', 'HLD',   95,  320, '2026-12-10 11:12:30'),
   ('QUSRSYS',    'QEZDEBUG', 'QPPGMDMP',  'BBDJOHN',  'SAV',   44,  190, '2026-12-20 06:30:00');
+
+INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, ptf_group_currency) VALUES
+  ('SF99950', 'IBM i Cumulative PTF Package',  25120, 25120, 'INSTALLED LEVEL IS CURRENT'),
+  ('SF99951', 'DB2 for IBM i',                    14,    17, 'UPDATE AVAILABLE'),
+  ('SF99952', 'IBM HTTP Server for i',            18,    20, 'UPDATE AVAILABLE'),
+  ('SF99953', 'Java',                             11,    11, 'INSTALLED LEVEL IS CURRENT'),
+  ('SF99954', 'Technology Refresh',                5,     6, 'UPDATE AVAILABLE'),
+  ('SF99955', 'Security',                          9,    12, 'UPDATE AVAILABLE'),
+  ('SF99957', 'Performance Tools',                 4,     4, 'INSTALLED LEVEL IS CURRENT');
 `,
   lessons: [
     {
@@ -210,14 +227,14 @@ INSERT INTO qsys2_output_queue_entries (output_queue_library, output_queue_name,
       sender: "E-Commerce Ops",
       priority: "High",
       kind: "query",
-      prompt: "Non-destructively peek messages in `'ORDERQ'` from `qsys2_data_queue_entries` whose `key_data` starts with `'VIP'`. Return `ordinal_position, key_data, message_data, enqueue_timestamp`, ordered by `ordinal_position`.",
-      starterSql: "-- On real IBM i: FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'))\n-- TODO: Filter qsys2_data_queue_entries for ORDERQ and VIP keys\nSELECT ordinal_position, key_data, message_data, enqueue_timestamp\nFROM qsys2_data_queue_entries\nORDER BY ordinal_position;",
+      prompt: "Non-destructively peek messages in `'ORDERQ'` from `qsys2_data_queue_entries` whose `key_data` starts with `'VIP'`. Return `ordinal_position, key_data, message_data, message_enqueue_timestamp`, ordered by `ordinal_position`.",
+      starterSql: "-- On real IBM i: FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'))\n-- TODO: Filter qsys2_data_queue_entries for ORDERQ and VIP keys\nSELECT ordinal_position, key_data, message_data, message_enqueue_timestamp\nFROM qsys2_data_queue_entries\nORDER BY ordinal_position;",
       hints: [
         "Filter with `WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%'`.",
         "On a real IBM i (like PUB400), call `FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'TESTDTAQ', DATA_QUEUE_LIBRARY => 'BBDJOHN1'))`.",
-        "Full query: `SELECT ordinal_position, key_data, message_data, enqueue_timestamp FROM qsys2_data_queue_entries WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%' ORDER BY ordinal_position;`"
+        "Full query: `SELECT ordinal_position, key_data, message_data, message_enqueue_timestamp FROM qsys2_data_queue_entries WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%' ORDER BY ordinal_position;`"
       ],
-      expectedSql: "SELECT ordinal_position, key_data, message_data, enqueue_timestamp FROM qsys2_data_queue_entries WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%' ORDER BY ordinal_position;"
+      expectedSql: "SELECT ordinal_position, key_data, message_data, message_enqueue_timestamp FROM qsys2_data_queue_entries WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%' ORDER BY ordinal_position;"
     },
     {
       id: 606,
@@ -323,6 +340,21 @@ INSERT INTO qsys2_output_queue_entries (output_queue_library, output_queue_name,
         "Full query: `SELECT CASE WHEN status = '*DISABLED' THEN 'Disabled' WHEN set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0 THEN 'Expired Password' ELSE 'Enabled' END AS account_state, COUNT(*) AS profile_count FROM qsys2_user_info GROUP BY account_state ORDER BY profile_count DESC, account_state;`"
       ],
       expectedSql: "SELECT CASE WHEN status = '*DISABLED' THEN 'Disabled' WHEN set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0 THEN 'Expired Password' ELSE 'Enabled' END AS account_state, COUNT(*) AS profile_count FROM qsys2_user_info GROUP BY account_state ORDER BY profile_count DESC, account_state;"
+    },
+    {
+      id: 613,
+      title: "PTF Group Currency Gap (systools_group_ptf_currency)",
+      sender: "IBM i System Admin",
+      priority: "High",
+      kind: "query",
+      prompt: "Start the new year current! Query `systools_group_ptf_currency` for PTF groups that are behind (`ptf_group_level_available > ptf_group_level_installed`). Return `ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, (ptf_group_level_available - ptf_group_level_installed) AS levels_behind, ptf_group_currency`, ordered by `levels_behind DESC, ptf_group_id`. *(IBM i tip: on a real box use `SYSTOOLS.GROUP_PTF_CURRENCY` — requires outbound access to IBM and a non-65535 job CCSID like 37!)*",
+      starterSql: "-- On real IBM i: use SYSTOOLS.GROUP_PTF_CURRENCY (needs outbound HTTPS to IBM + job CCSID != 65535, e.g. 37)\n-- TODO: Filter for behind groups and calculate (ptf_group_level_available - ptf_group_level_installed) AS levels_behind\nSELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, ptf_group_currency\nFROM systools_group_ptf_currency\nORDER BY ptf_group_currency, ptf_group_id;",
+      hints: [
+        "Filter with `WHERE ptf_group_level_available > ptf_group_level_installed`.",
+        "Compute the gap with `(ptf_group_level_available - ptf_group_level_installed) AS levels_behind` and sort `ORDER BY levels_behind DESC, ptf_group_id`.",
+        "Full query: `SELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, (ptf_group_level_available - ptf_group_level_installed) AS levels_behind, ptf_group_currency FROM systools_group_ptf_currency WHERE ptf_group_level_available > ptf_group_level_installed ORDER BY levels_behind DESC, ptf_group_id;`"
+      ],
+      expectedSql: "SELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, (ptf_group_level_available - ptf_group_level_installed) AS levels_behind, ptf_group_currency FROM systools_group_ptf_currency WHERE ptf_group_level_available > ptf_group_level_installed ORDER BY levels_behind DESC, ptf_group_id;"
     }
   ]
 };
