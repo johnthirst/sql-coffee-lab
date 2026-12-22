@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS qsys2_object_statistics (
   objowner TEXT NOT NULL,
   days_used_count INTEGER NOT NULL,
   last_used_timestamp TEXT,
+  save_timestamp TEXT,
   objtext TEXT,
   PRIMARY KEY (objlib, objname, objtype)
 );
@@ -125,14 +126,19 @@ INSERT INTO qsys2_data_queue_entries (data_queue_library, data_queue_name, ordin
   ('EYEBMMMLIB', 'AUDITQ', 1, NULL,         'PRICE_UPD SKU=EBM-5250 BY=BBDJOHN','2026-12-20 07:55:00', '341190/BBDJOHN/QPADEV0001'),
   ('EYEBMMMLIB', 'AUDITQ', 2, NULL,         'DTAARA_CHG NEXTORDER BY=NIGHTJOB', '2026-12-20 08:00:02', '341198/QPGMR/NIGHTBATCH');
 
-INSERT INTO qsys2_object_statistics (objlib, objname, objtype, objattribute, objsize, objowner, days_used_count, last_used_timestamp, objtext) VALUES
-  ('EYEBMMMLIB', 'ORDPROC',     '*PGM',    'SQLRPGLE',  315392, 'BBDJOHN', 142, '2026-12-20 08:15:00', 'Order processing main program'),
-  ('EYEBMMMLIB', 'WASMQSQ',     '*PGM',    '',           53248, 'BBDJOHN',   7, '2026-12-20 08:10:00', 'Pure OPM MI DB2 query program'),
-  ('EYEBMMMLIB', 'TUCUST',      '*FILE',   'PF',        655360, 'BBDJOHN', 210, '2026-12-20 08:19:00', 'Customer master physical file'),
-  ('EYEBMMMLIB', 'OLDARCHIVE',  '*SAVF',   'SAVF',     2457600, 'QPGMR',     0, NULL,                  '2024 backup save file - unused'),
-  ('EYEBMMMLIB', 'LEGACYRPT',   '*PGM',    'RPG',        98304, 'QPGMR',     0, NULL,                  'Retired RPG III report'),
-  ('EYEBMMMLIB', 'STORECONFIG', '*DTAARA', '',            8192, 'BBDJOHN', 198, '2026-12-20 08:12:00', 'Store configuration data area'),
-  ('EYEBMMMLIB', 'ORDERQ',      '*DTAQ',   '',           16384, 'BBDJOHN', 180, '2026-12-20 08:19:51', 'Order processing data queue');
+INSERT INTO qsys2_object_statistics (objlib, objname, objtype, objattribute, objsize, objowner, days_used_count, last_used_timestamp, save_timestamp, objtext) VALUES
+  ('EYEBMMMLIB', 'ORDPROC',     '*PGM',    'SQLRPGLE',  315392, 'BBDJOHN', 142, '2026-12-20 08:15:00', '2026-12-20 01:30:00', 'Order processing main program'),
+  ('EYEBMMMLIB', 'WASMQSQ',     '*PGM',    '',           53248, 'BBDJOHN',   7, '2026-12-20 08:10:00', NULL,                  'Pure OPM MI DB2 query program'),
+  ('EYEBMMMLIB', 'TUCUST',      '*FILE',   'PF',        655360, 'BBDJOHN', 210, '2026-12-20 08:19:00', '2026-12-20 01:30:00', 'Customer master physical file'),
+  ('EYEBMMMLIB', 'OLDARCHIVE',  '*SAVF',   'SAVF',     2457600, 'QPGMR',     0, NULL,                  '2024-12-31 23:00:00', '2024 backup save file - unused'),
+  ('EYEBMMMLIB', 'LEGACYRPT',   '*PGM',    'RPG',        98304, 'QPGMR',     0, NULL,                  '2025-06-01 02:00:00', 'Retired RPG III report'),
+  ('EYEBMMMLIB', 'STORECONFIG', '*DTAARA', '',            8192, 'BBDJOHN', 198, '2026-12-20 08:12:00', '2026-12-20 01:30:00', 'Store configuration data area'),
+  ('EYEBMMMLIB', 'ORDERQ',      '*DTAQ',   '',           16384, 'BBDJOHN', 180, '2026-12-20 08:19:51', '2026-12-20 01:30:00', 'Order processing data queue'),
+  ('QSYS',       'EYEBMMMLIB',  '*LIB',    'PROD',      262144, 'BBDJOHN', 210, '2026-12-20 08:19:51', '2026-12-20 01:30:00', 'Eye-B-Mmm Production Library'),
+  ('QSYS',       'PAYROLLLIB',  '*LIB',    'PROD',      524288, 'QPGMR',   185, '2026-12-19 17:00:00', '2026-12-19 23:45:00', 'Payroll Production Library'),
+  ('QSYS',       'NEWAPPLIB',   '*LIB',    'PROD',      131072, 'BBDJOHN',  14, '2026-12-20 07:50:00', NULL,                  'New Web API Library - NOT IN BACKUP'),
+  ('QSYS',       'SANDBOXLIB',  '*LIB',    'TEST',       65536, 'DEVOPS01',  9, '2026-12-18 14:22:00', NULL,                  'Dev Sandbox Library - Never Saved'),
+  ('QSYS',       'QUSRSYS',     '*LIB',    'PROD',     1048576, 'QSYS',    365, '2026-12-20 08:20:00', NULL,                  'IBM System Library');
 
 INSERT INTO qsys2_user_info (authorization_name, status, user_class_name, special_authorities, set_password_to_expire, days_until_password_expires, sign_on_attempts_not_valid, previous_signon, text_description) VALUES
   ('QSECOFR',  '*ENABLED',  '*SECOFR', '*ALLOBJ *AUDIT *IOSYSCFG *JOBCTL *SAVSYS *SECADM *SERVICE *SPLCTL', '*NO',  NULL, 0, '2026-12-19 18:00:00', 'Security Officer'),
@@ -243,7 +249,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "Medium",
       kind: "query",
       prompt: "Join `qsys2_data_queue_info q` with `qsys2_data_queue_entries e` using a `LEFT JOIN` so empty queues like `'PRINTERQ'` still appear! Return `q.data_queue_name`, `q.sequence`, `q.current_messages`, and `COUNT(e.ordinal_position) AS entries_found`, ordered by `q.data_queue_name`.",
-      starterSql: "-- IBM i copy-paste:\n-- SELECT q.data_queue_name, q.sequence, q.current_messages, COUNT(e.ordinal_position) AS entries_found\n-- FROM QSYS2.DATA_QUEUE_INFO q\n-- LEFT JOIN LATERAL TABLE(QSYS2.DATA_QUEUE_ENTRIES(\n--     DATA_QUEUE         => q.data_queue_name,\n--     DATA_QUEUE_LIBRARY => q.data_queue_library\n-- )) e ON 1 = 1\n-- WHERE q.data_queue_library = 'EYEBMMMLIB'\n-- GROUP BY q.data_queue_name, q.sequence, q.current_messages;\n-- TODO: LEFT JOIN qsys2_data_queue_info to qsys2_data_queue_entries on library + queue name\nSELECT q.data_queue_name, q.sequence, q.current_messages\nFROM qsys2_data_queue_info q\nORDER BY q.data_queue_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT q.data_queue_name, q.sequence, q.current_messages, COUNT(e.ordinal_position) AS entries_found\n-- FROM QSYS2.DATA_QUEUE_INFO q\n-- LEFT JOIN TABLE(QSYS2.DATA_QUEUE_ENTRIES(\n--     DATA_QUEUE         => q.data_queue_name,\n--     DATA_QUEUE_LIBRARY => q.data_queue_library\n-- )) e ON 1 = 1\n-- WHERE q.data_queue_library = 'EYEBMMMLIB'\n-- GROUP BY q.data_queue_name, q.sequence, q.current_messages;\n-- TODO: LEFT JOIN qsys2_data_queue_info to qsys2_data_queue_entries on library + queue name\nSELECT q.data_queue_name, q.sequence, q.current_messages\nFROM qsys2_data_queue_info q\nORDER BY q.data_queue_name;",
       hints: [
         "Join on both keys: `LEFT JOIN qsys2_data_queue_entries e ON e.data_queue_library = q.data_queue_library AND e.data_queue_name = q.data_queue_name`.",
         "Count non-null entries with `COUNT(e.ordinal_position) AS entries_found` (not `COUNT(*)`!).",
@@ -355,6 +361,36 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
         "Full query: `SELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, (ptf_group_level_available - ptf_group_level_installed) AS levels_behind, ptf_group_currency FROM systools_group_ptf_currency WHERE ptf_group_level_available > ptf_group_level_installed ORDER BY levels_behind DESC, ptf_group_id;`"
       ],
       expectedSql: "SELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, (ptf_group_level_available - ptf_group_level_installed) AS levels_behind, ptf_group_currency FROM systools_group_ptf_currency WHERE ptf_group_level_available > ptf_group_level_installed ORDER BY levels_behind DESC, ptf_group_id;"
+    },
+    {
+      id: 614,
+      title: "Recent Disabled or Expired Profiles (Max 30)",
+      sender: "Security Officer",
+      priority: "High",
+      kind: "query",
+      prompt: "Pull up to the **30 most recent** disabled or password-expired user profiles from `qsys2_user_info` (`status = '*DISABLED' OR set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0`), ordered newest to oldest by `previous_signon DESC, authorization_name` with `LIMIT 30`. Return `authorization_name, status, set_password_to_expire, days_until_password_expires, previous_signon`.",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT authorization_name, status, set_password_to_expire, days_until_password_expires, previous_signon\n-- FROM QSYS2.USER_INFO\n-- WHERE status = '*DISABLED'\n--    OR set_password_to_expire = '*YES'\n--    OR COALESCE(days_until_password_expires, 999) <= 0\n-- ORDER BY previous_signon DESC\n-- FETCH FIRST 30 ROWS ONLY;\n-- TODO: Filter disabled/expired profiles, sort newest to oldest, and cap at 30 rows\nSELECT authorization_name, status, set_password_to_expire, days_until_password_expires, previous_signon\nFROM qsys2_user_info\nORDER BY authorization_name;",
+      hints: [
+        "Filter with `WHERE status = '*DISABLED' OR set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0`.",
+        "Sort newest sign-on first using `ORDER BY previous_signon DESC, authorization_name` and cap results with `LIMIT 30` (on IBM i, `FETCH FIRST 30 ROWS ONLY` or `LIMIT 30` both work).",
+        "Full query: `SELECT authorization_name, status, set_password_to_expire, days_until_password_expires, previous_signon FROM qsys2_user_info WHERE status = '*DISABLED' OR set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0 ORDER BY previous_signon DESC, authorization_name LIMIT 30;`"
+      ],
+      expectedSql: "SELECT authorization_name, status, set_password_to_expire, days_until_password_expires, previous_signon FROM qsys2_user_info WHERE status = '*DISABLED' OR set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0 ORDER BY previous_signon DESC, authorization_name LIMIT 30;"
+    },
+    {
+      id: 615,
+      title: "User Libraries Never Backed Up (Backup Audit)",
+      sender: "Disaster Recovery",
+      priority: "High",
+      kind: "query",
+      prompt: "Find all **user libraries** in `qsys2_object_statistics` (`objlib = 'QSYS' AND objtype = '*LIB' AND objname NOT LIKE 'Q%' AND objname NOT LIKE '#%'`) that have **never been backed up** (`save_timestamp IS NULL`). Return `objname, objattribute, objowner, objsize, objtext`, ordered by `objname`.",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT objname, objattribute, objowner, objsize, objtext\n-- FROM TABLE(QSYS2.OBJECT_STATISTICS(\n--     OBJECT_SCHEMA => 'QSYS',\n--     OBJTYPELIST   => '*LIB'\n-- ))\n-- WHERE objname NOT LIKE 'Q%'\n--   AND objname NOT LIKE '#%'\n--   AND save_timestamp IS NULL\n-- ORDER BY objname;\n-- TODO: Filter QSYS *LIB user libraries (exclude Q% and #%) where save_timestamp IS NULL\nSELECT objname, objattribute, objowner, objsize, objtext\nFROM qsys2_object_statistics\nWHERE objtype = '*LIB'\nORDER BY objname;",
+      hints: [
+        "Exclude IBM system libraries with `objname NOT LIKE 'Q%' AND objname NOT LIKE '#%'`.",
+        "Check for never-saved libraries with `save_timestamp IS NULL` (never `= NULL`!).",
+        "Full query: `SELECT objname, objattribute, objowner, objsize, objtext FROM qsys2_object_statistics WHERE objlib = 'QSYS' AND objtype = '*LIB' AND objname NOT LIKE 'Q%' AND objname NOT LIKE '#%' AND save_timestamp IS NULL ORDER BY objname;`"
+      ],
+      expectedSql: "SELECT objname, objattribute, objowner, objsize, objtext FROM qsys2_object_statistics WHERE objlib = 'QSYS' AND objtype = '*LIB' AND objname NOT LIKE 'Q%' AND objname NOT LIKE '#%' AND save_timestamp IS NULL ORDER BY objname;"
     }
   ]
 };

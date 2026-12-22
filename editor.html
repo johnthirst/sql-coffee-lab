@@ -95,7 +95,9 @@
     }
 
     function formatInlineCode(text) {
-      return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+      return escapeHtml(text)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     }
 
     function showBanner(text, kind = "info") {

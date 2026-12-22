@@ -117,7 +117,9 @@
     }
 
     function formatInlineCode(text) {
-      return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+      return escapeHtml(text)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     }
 
     function getLesson(id) {
@@ -247,7 +249,7 @@
 
     function openEditorWindow() {
       const url = `editor.html?scenario=${encodeURIComponent(currentScenario.id)}&lesson=${currentLessonId}`;
-      editorWin = window.open(url, "coffee-sql-editor", "width=1180,height=820");
+      editorWin = window.open(url, "coffee-sql-editor", "width=1360,height=920");
       if (editorWin) editorWin.focus();
       else showBanner("Pop-up blocked — allow pop-ups or open editor.html manually.", "err");
     }

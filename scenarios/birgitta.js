@@ -263,6 +263,21 @@ INSERT INTO returns (order_item_id, reason, return_date) VALUES
       ],
       verifySql: "SELECT sku, stock FROM products WHERE sku = 'BG-104';",
       expectedRows: [["BG-104", 15]]
+    },
+    {
+      id: 213,
+      title: "Trap: CASE WHEN Branch Order Matters",
+      sender: "Birgitta Merchandising",
+      priority: "High",
+      kind: "query",
+      prompt: "A junior analyst wrote the starter query below to tag products as `'Luxury'` (`price >= 150`), `'Mid-Range'` (`price >= 60`), or `'Value'` (`< 60`) — but `Wool Coat ($189)` and `Rain Trench ($160)` are coming back as `'Mid-Range'`! Why? SQL `CASE` stops at the **first** matching `WHEN`. Fix the branch order (highest threshold first!) and return `sku, name, price, price_tier`, ordered by `price DESC, sku`.",
+      starterSql: "-- BUGGY STARTER: Run this first and see why 'Luxury' NEVER appears!\n-- SQL CASE short-circuits on the FIRST true WHEN clause.\nSELECT sku, name, price,\n  CASE\n    WHEN price >= 60  THEN 'Mid-Range'\n    WHEN price >= 150 THEN 'Luxury'\n    ELSE 'Value'\n  END AS price_tier\nFROM products\nORDER BY price DESC, sku;",
+      hints: [
+        "When `price = 189`, `price >= 60` is already TRUE, so SQL returns `'Mid-Range'` and never checks `price >= 150`!",
+        "Put the strictest / highest condition (`WHEN price >= 150 THEN 'Luxury'`) FIRST, followed by `WHEN price >= 60 THEN 'Mid-Range'`, then `ELSE 'Value'`.",
+        "Full query: `SELECT sku, name, price, CASE WHEN price >= 150 THEN 'Luxury' WHEN price >= 60 THEN 'Mid-Range' ELSE 'Value' END AS price_tier FROM products ORDER BY price DESC, sku;`"
+      ],
+      expectedSql: "SELECT sku, name, price, CASE WHEN price >= 150 THEN 'Luxury' WHEN price >= 60 THEN 'Mid-Range' ELSE 'Value' END AS price_tier FROM products ORDER BY price DESC, sku;"
     }
   ]
 };
