@@ -13,6 +13,7 @@ export const eyebmmmScenario = {
   hasMenuExport: false,
   dropSql: `
 PRAGMA foreign_keys = OFF;
+DROP TABLE IF EXISTS qsys2_job_info;
 DROP TABLE IF EXISTS systools_group_ptf_currency;
 DROP TABLE IF EXISTS qsys2_output_queue_entries;
 DROP TABLE IF EXISTS qsys2_user_info;
@@ -104,6 +105,14 @@ CREATE TABLE IF NOT EXISTS systools_group_ptf_currency (
   ptf_group_level_available INTEGER NOT NULL,
   ptf_group_currency TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS qsys2_job_info (
+  job_name TEXT PRIMARY KEY,
+  job_user TEXT NOT NULL,
+  job_status TEXT NOT NULL,
+  job_type TEXT NOT NULL,
+  subsystem TEXT NOT NULL,
+  job_entered_system_time TEXT NOT NULL
+);
 `,
   seedSql: `
 INSERT INTO qsys2_data_area_info (data_area_name, data_area_library, data_area_type, length, decimal_positions, data_area_value, text_description) VALUES
@@ -165,6 +174,13 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
   ('SF99954', 'Technology Refresh',                5,     6, 'UPDATE AVAILABLE'),
   ('SF99955', 'Security',                          9,    12, 'UPDATE AVAILABLE'),
   ('SF99957', 'Performance Tools',                 4,     4, 'INSTALLED LEVEL IS CURRENT');
+
+INSERT INTO qsys2_job_info (job_name, job_user, job_status, job_type, subsystem, job_entered_system_time) VALUES
+  ('000000/QSYS/SCPF',          'QSYS',     '*ACTIVE', 'SYS', 'QCTL',    '2026-10-15 03:12:00'),
+  ('000102/QSYS/QCTL',          'QSYS',     '*ACTIVE', 'SBS', 'QCTL',    '2026-10-15 03:13:05'),
+  ('341190/BBDJOHN/QPADEV0001', 'BBDJOHN',  '*ACTIVE', 'INT', 'QINTER',  '2026-12-20 07:50:12'),
+  ('341205/QTMHHTTP/WEBSHOP',   'QTMHHTTP', '*ACTIVE', 'BCI', 'QHTTPSVR','2026-12-19 22:00:00'),
+  ('341198/QPGMR/NIGHTBATCH',   'QPGMR',    '*OUTQ',   'BCH', 'QBATCH',  '2026-12-20 02:00:00');
 `,
   lessons: [
     {
@@ -391,6 +407,21 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
         "Full query: `SELECT objname, objattribute, objowner, objsize, objtext FROM qsys2_object_statistics WHERE objlib = 'QSYS' AND objtype = '*LIB' AND objname NOT LIKE 'Q%' AND objname NOT LIKE '#%' AND save_timestamp IS NULL ORDER BY objname;`"
       ],
       expectedSql: "SELECT objname, objattribute, objowner, objsize, objtext FROM qsys2_object_statistics WHERE objlib = 'QSYS' AND objtype = '*LIB' AND objname NOT LIKE 'Q%' AND objname NOT LIKE '#%' AND save_timestamp IS NULL ORDER BY objname;"
+    },
+    {
+      id: 616,
+      title: "Last System Reboot (IPL) & Uptime (qsys2_job_info)",
+      sender: "IBM i System Admin",
+      priority: "Medium",
+      kind: "query",
+      prompt: "On IBM i, the `000000/QSYS/SCPF` startup job's `job_entered_system_time` tells you when the system was last rebooted (IPL'd). Query `qsys2_job_info` for `job_name = '000000/QSYS/SCPF'` and return `job_name`, `job_entered_system_time AS last_ipl_time`, and `CAST(JULIANDAY('2026-12-20 08:20:00') - JULIANDAY(job_entered_system_time) AS INTEGER) AS uptime_days`.",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT job_name,\n--        job_entered_system_time AS last_ipl_time,\n--        TIMESTAMPDIFF(16, CAST(CURRENT TIMESTAMP - job_entered_system_time AS CHAR(22))) AS uptime_days\n-- FROM TABLE(QSYS2.JOB_INFO(\n--     JOB_STATUS_FILTER => '*ACTIVE',\n--     JOB_USER_FILTER   => 'QSYS'\n-- ))\n-- WHERE job_name = '000000/QSYS/SCPF';\n-- TODO: Filter for 000000/QSYS/SCPF and calculate uptime_days using JULIANDAY('2026-12-20 08:20:00')\nSELECT job_name, job_entered_system_time AS last_ipl_time\nFROM qsys2_job_info;",
+      hints: [
+        "Filter with `WHERE job_name = '000000/QSYS/SCPF'`.",
+        "Compute whole uptime days in SQLite with `CAST(JULIANDAY('2026-12-20 08:20:00') - JULIANDAY(job_entered_system_time) AS INTEGER) AS uptime_days`.",
+        "Full query: `SELECT job_name, job_entered_system_time AS last_ipl_time, CAST(JULIANDAY('2026-12-20 08:20:00') - JULIANDAY(job_entered_system_time) AS INTEGER) AS uptime_days FROM qsys2_job_info WHERE job_name = '000000/QSYS/SCPF';`"
+      ],
+      expectedSql: "SELECT job_name, job_entered_system_time AS last_ipl_time, CAST(JULIANDAY('2026-12-20 08:20:00') - JULIANDAY(job_entered_system_time) AS INTEGER) AS uptime_days FROM qsys2_job_info WHERE job_name = '000000/QSYS/SCPF';"
     }
   ]
 };

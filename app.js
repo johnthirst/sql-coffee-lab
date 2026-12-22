@@ -165,10 +165,27 @@ export function translateIbmiSql(sql) {
     }
   );
 
-  // 4. Bare QSYS2.<view> & SYSTOOLS.<view> references -> qsys2_<view> / systools_<view>
+  // 4. TABLE(QSYS2.JOB_INFO(...))
+  out = out.replace(
+    /\bTABLE\s*\(\s*QSYS2\.JOB_INFO\s*\(([\s\S]*?)\)\s*\)/gi,
+    (_, args) => {
+      const a = parseNamedArgs(args);
+      const conds = [];
+      if (a.JOB_STATUS_FILTER && a.JOB_STATUS_FILTER !== "*ALL") {
+        conds.push(`job_status = '${a.JOB_STATUS_FILTER}'`);
+      }
+      if (a.JOB_USER_FILTER && a.JOB_USER_FILTER !== "*ALL") {
+        conds.push(`job_user = '${a.JOB_USER_FILTER}'`);
+      }
+      const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
+      return `(SELECT * FROM qsys2_job_info${where})`;
+    }
+  );
+
+  // 5. Bare QSYS2.<view> & SYSTOOLS.<view> references -> qsys2_<view> / systools_<view>
   out = out.replace(/\bQSYS2\.OUTPUT_QUEUE_ENTRIES_BASIC\b/gi, "qsys2_output_queue_entries");
   out = out.replace(
-    /\bQSYS2\.(DATA_AREA_INFO|DATA_QUEUE_INFO|DATA_QUEUE_ENTRIES|OBJECT_STATISTICS|USER_INFO|OUTPUT_QUEUE_ENTRIES)\b/gi,
+    /\bQSYS2\.(DATA_AREA_INFO|DATA_QUEUE_INFO|DATA_QUEUE_ENTRIES|OBJECT_STATISTICS|USER_INFO|OUTPUT_QUEUE_ENTRIES|JOB_INFO)\b/gi,
     (_, tbl) => `qsys2_${tbl.toLowerCase()}`
   );
   out = out.replace(/\bSYSTOOLS\.GROUP_PTF_CURRENCY\b/gi, "systools_group_ptf_currency");
