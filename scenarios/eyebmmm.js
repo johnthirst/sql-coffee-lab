@@ -111,7 +111,7 @@ INSERT INTO qsys2_data_area_info (data_area_name, data_area_library, data_area_t
   ('NIGHTBATCH',  'EYEBMMMLIB', '*LGL',   1, NULL, '1',                       '1 = Nightly batch window active'),
   ('ENVBANNER',   'EYEBMMMLIB', '*CHAR', 40, NULL, 'PROD-PUB400-V7R5M0',      'Environment banner for 5250 menus'),
   ('TAXRATE',     'EYEBMMMLIB', '*DEC',   5,    3, '0.085',                   'Default store sales tax rate'),
-  ('*LDA',        'QTEMP',      '*CHAR', 1024, NULL, 'JOB88412  BBDJOHN   20261220', 'Job Local Data Area');
+  ('NUMDTAARA',   'EYEBMMMLIB', '*DEC',   9,    2, '1250.75',                 'Numeric batch control total');
 
 INSERT INTO qsys2_data_queue_info (data_queue_name, data_queue_library, data_queue_type, sequence, maximum_message_length, key_length, current_messages, text_description) VALUES
   ('ORDERQ',   'EYEBMMMLIB', 'STANDARD', 'KEYED', 256, 10, 3, 'Incoming e-commerce order queue'),
@@ -168,7 +168,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Query `qsys2_data_area_info` for all `*CHAR` data areas in library `'EYEBMMMLIB'`. Return `data_area_name, data_area_type, length, data_area_value`, ordered by `data_area_name`. *(On a real IBM i, replace `qsys2_` with `QSYS2.`!)*",
-      starterSql: "-- On real IBM i: use QSYS2.DATA_AREA_INFO (replace qsys2_ with QSYS2.)\n-- TODO: Filter by library 'EYEBMMMLIB' and type '*CHAR'\nSELECT data_area_name, data_area_type, length, data_area_value\nFROM qsys2_data_area_info\nORDER BY data_area_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT data_area_name, data_area_type, length, data_area_value\n-- FROM QSYS2.DATA_AREA_INFO\n-- WHERE data_area_library = 'EYEBMMMLIB' AND data_area_type = '*CHAR'\n-- ORDER BY data_area_name;\n-- TODO: Filter by library 'EYEBMMMLIB' and type '*CHAR'\nSELECT data_area_name, data_area_type, length, data_area_value\nFROM qsys2_data_area_info\nORDER BY data_area_name;",
       hints: [
         "Filter with `WHERE data_area_library = 'EYEBMMMLIB' AND data_area_type = '*CHAR'`.",
         "On a real IBM i (like PUB400), swap `qsys2_data_area_info` -> `QSYS2.DATA_AREA_INFO`.",
@@ -183,7 +183,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Classic IBM i pattern: `'STORECONFIG'` in `'EYEBMMMLIB'` packs fixed-position fields into `data_area_value` — pos 1–4 = `store_code`, pos 5–14 = `region` (trimmed), pos 15–17 = `tax_pct` (3 digits with 1 implied decimal, e.g. `'085'` -> `8.5`). Extract `store_code`, `region`, and `tax_pct`.",
-      starterSql: "-- On real IBM i: use QSYS2.DATA_AREA_INFO (or TABLE(QSYS2.DATA_AREA_INFO(DATA_AREA_NAME => 'STORECONFIG', DATA_AREA_LIBRARY => 'EYEBMMMLIB')))\n-- TODO: Use SUBSTR() + TRIM() + CAST(... AS REAL) / 10.0 on STORECONFIG\nSELECT data_area_name, data_area_value\nFROM qsys2_data_area_info\nWHERE data_area_name = 'STORECONFIG';",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT data_area_name, data_area_value\n-- FROM TABLE(QSYS2.DATA_AREA_INFO(\n--     DATA_AREA_NAME    => 'STORECONFIG',\n--     DATA_AREA_LIBRARY => 'EYEBMMMLIB'\n-- ));\n-- TODO: Use SUBSTR() + TRIM() + CAST(... AS REAL) / 10.0 on STORECONFIG\nSELECT data_area_name, data_area_value\nFROM qsys2_data_area_info\nWHERE data_area_name = 'STORECONFIG';",
       hints: [
         "Use `SUBSTR(data_area_value, 1, 4) AS store_code` and `TRIM(SUBSTR(data_area_value, 5, 10)) AS region`.",
         "Parse the implied decimal with `ROUND(CAST(SUBSTR(data_area_value, 15, 3) AS REAL) / 10.0, 1) AS tax_pct`.",
@@ -193,18 +193,18 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
     },
     {
       id: 603,
-      title: "Inspect *DEC, *LGL & *LDA Data Areas",
+      title: "Inspect *DEC & *LGL Control Data Areas",
       sender: "Batch Control",
       priority: "Medium",
       kind: "query",
-      prompt: "Find all non-character data areas (`data_area_type IN ('*DEC', '*LGL')`) **or** the Local Data Area (`data_area_name = '*LDA'`). Return `data_area_name, data_area_library, data_area_type, data_area_value`, ordered by `data_area_name`.",
-      starterSql: "-- On real IBM i: use QSYS2.DATA_AREA_INFO (for *LDA use TABLE(QSYS2.DATA_AREA_INFO(DATA_AREA_NAME => '*LDA')))\n-- TODO: Filter for *DEC, *LGL, or *LDA\nSELECT data_area_name, data_area_library, data_area_type, data_area_value\nFROM qsys2_data_area_info\nORDER BY data_area_name;",
+      prompt: "Find all numeric (`*DEC`) and logical (`*LGL`) data areas (`data_area_type IN ('*DEC', '*LGL')`) in `qsys2_data_area_info`. Return `data_area_name, data_area_library, data_area_type, data_area_value`, ordered by `data_area_name`.",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT data_area_name, data_area_type, data_area_value\n-- FROM TABLE(QSYS2.DATA_AREA_INFO(\n--     DATA_AREA_NAME    => 'NUMDTAARA',\n--     DATA_AREA_LIBRARY => 'EYEBMMMLIB'\n-- ));\n-- TODO: Filter for *DEC and *LGL data areas\nSELECT data_area_name, data_area_library, data_area_type, data_area_value\nFROM qsys2_data_area_info\nORDER BY data_area_name;",
       hints: [
-        "Use `WHERE data_area_type IN ('*DEC', '*LGL') OR data_area_name = '*LDA'`.",
-        "On IBM i, `TABLE(QSYS2.DATA_AREA_INFO(DATA_AREA_NAME => '*LDA'))` reads the job's Local Data Area directly.",
-        "Full query: `SELECT data_area_name, data_area_library, data_area_type, data_area_value FROM qsys2_data_area_info WHERE data_area_type IN ('*DEC', '*LGL') OR data_area_name = '*LDA' ORDER BY data_area_name;`"
+        "Use `WHERE data_area_type IN ('*DEC', '*LGL')`.",
+        "On a real IBM i, you can also inspect a single numeric data area with `TABLE(QSYS2.DATA_AREA_INFO(DATA_AREA_NAME => 'NUMDTAARA', DATA_AREA_LIBRARY => 'EYEBMMMLIB'))`.",
+        "Full query: `SELECT data_area_name, data_area_library, data_area_type, data_area_value FROM qsys2_data_area_info WHERE data_area_type IN ('*DEC', '*LGL') ORDER BY data_area_name;`"
       ],
-      expectedSql: "SELECT data_area_name, data_area_library, data_area_type, data_area_value FROM qsys2_data_area_info WHERE data_area_type IN ('*DEC', '*LGL') OR data_area_name = '*LDA' ORDER BY data_area_name;"
+      expectedSql: "SELECT data_area_name, data_area_library, data_area_type, data_area_value FROM qsys2_data_area_info WHERE data_area_type IN ('*DEC', '*LGL') ORDER BY data_area_name;"
     },
     {
       id: 604,
@@ -213,7 +213,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Check `qsys2_data_queue_info` for queues with pending messages (`current_messages > 0`). Return `data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length`, ordered by `current_messages DESC, data_queue_name`.",
-      starterSql: "-- On real IBM i: use QSYS2.DATA_QUEUE_INFO (replace qsys2_ with QSYS2.)\n-- TODO: Filter where current_messages > 0\nSELECT data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length\nFROM qsys2_data_queue_info\nORDER BY data_queue_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length\n-- FROM QSYS2.DATA_QUEUE_INFO\n-- WHERE data_queue_library = 'EYEBMMMLIB' AND current_messages > 0\n-- ORDER BY current_messages DESC, data_queue_name;\n-- TODO: Filter where current_messages > 0\nSELECT data_queue_name, data_queue_library, sequence, current_messages, maximum_message_length\nFROM qsys2_data_queue_info\nORDER BY data_queue_name;",
       hints: [
         "Add `WHERE current_messages > 0`.",
         "Sort busiest queues first with `ORDER BY current_messages DESC, data_queue_name`.",
@@ -228,7 +228,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Non-destructively peek messages in `'ORDERQ'` from `qsys2_data_queue_entries` whose `key_data` starts with `'VIP'`. Return `ordinal_position, key_data, message_data, message_enqueue_timestamp`, ordered by `ordinal_position`.",
-      starterSql: "-- On real IBM i: FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'ORDERQ', DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'))\n-- TODO: Filter qsys2_data_queue_entries for ORDERQ and VIP keys\nSELECT ordinal_position, key_data, message_data, message_enqueue_timestamp\nFROM qsys2_data_queue_entries\nORDER BY ordinal_position;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT ordinal_position, key_data, message_data, message_enqueue_timestamp\n-- FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(\n--     DATA_QUEUE         => 'ORDERQ',\n--     DATA_QUEUE_LIBRARY => 'EYEBMMMLIB'\n-- ))\n-- ORDER BY ordinal_position;\n-- TODO: Filter qsys2_data_queue_entries for ORDERQ and VIP keys\nSELECT ordinal_position, key_data, message_data, message_enqueue_timestamp\nFROM qsys2_data_queue_entries\nORDER BY ordinal_position;",
       hints: [
         "Filter with `WHERE data_queue_name = 'ORDERQ' AND key_data LIKE 'VIP%'`.",
         "On a real IBM i (like PUB400), call `FROM TABLE(QSYS2.DATA_QUEUE_ENTRIES(DATA_QUEUE => 'TESTDTAQ', DATA_QUEUE_LIBRARY => 'BBDJOHN1'))`.",
@@ -243,7 +243,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "Medium",
       kind: "query",
       prompt: "Join `qsys2_data_queue_info q` with `qsys2_data_queue_entries e` using a `LEFT JOIN` so empty queues like `'PRINTERQ'` still appear! Return `q.data_queue_name`, `q.sequence`, `q.current_messages`, and `COUNT(e.ordinal_position) AS entries_found`, ordered by `q.data_queue_name`.",
-      starterSql: "-- On real IBM i: join QSYS2.DATA_QUEUE_INFO with LATERAL TABLE(QSYS2.DATA_QUEUE_ENTRIES(...))\n-- TODO: LEFT JOIN qsys2_data_queue_info to qsys2_data_queue_entries on library + queue name\nSELECT q.data_queue_name, q.sequence, q.current_messages\nFROM qsys2_data_queue_info q\nORDER BY q.data_queue_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT q.data_queue_name, q.sequence, q.current_messages, COUNT(e.ordinal_position) AS entries_found\n-- FROM QSYS2.DATA_QUEUE_INFO q\n-- LEFT JOIN LATERAL TABLE(QSYS2.DATA_QUEUE_ENTRIES(\n--     DATA_QUEUE         => q.data_queue_name,\n--     DATA_QUEUE_LIBRARY => q.data_queue_library\n-- )) e ON 1 = 1\n-- WHERE q.data_queue_library = 'EYEBMMMLIB'\n-- GROUP BY q.data_queue_name, q.sequence, q.current_messages;\n-- TODO: LEFT JOIN qsys2_data_queue_info to qsys2_data_queue_entries on library + queue name\nSELECT q.data_queue_name, q.sequence, q.current_messages\nFROM qsys2_data_queue_info q\nORDER BY q.data_queue_name;",
       hints: [
         "Join on both keys: `LEFT JOIN qsys2_data_queue_entries e ON e.data_queue_library = q.data_queue_library AND e.data_queue_name = q.data_queue_name`.",
         "Count non-null entries with `COUNT(e.ordinal_position) AS entries_found` (not `COUNT(*)`!).",
@@ -258,7 +258,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Audit `qsys2_object_statistics` for library `'EYEBMMMLIB'`: find objects that have **never been used** (`days_used_count = 0`) OR are at least 500,000 bytes (`objsize >= 500000`). Return `objname, objtype, objattribute, objsize, days_used_count`, ordered by `objsize DESC, objname`.",
-      starterSql: "-- On real IBM i: FROM TABLE(QSYS2.OBJECT_STATISTICS(OBJECT_SCHEMA => 'EYEBMMMLIB', OBJTYPELIST => '*ALL'))\n-- TODO: Watch AND/OR parentheses when filtering objlib = 'EYEBMMMLIB'\nSELECT objname, objtype, objattribute, objsize, days_used_count\nFROM qsys2_object_statistics\nORDER BY objsize DESC, objname;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT objname, objtype, objattribute, objsize, days_used_count\n-- FROM TABLE(QSYS2.OBJECT_STATISTICS(\n--     OBJECT_SCHEMA => 'EYEBMMMLIB',\n--     OBJTYPELIST   => '*ALL'\n-- ));\n-- TODO: Watch AND/OR parentheses when filtering objlib = 'EYEBMMMLIB'\nSELECT objname, objtype, objattribute, objsize, days_used_count\nFROM qsys2_object_statistics\nORDER BY objsize DESC, objname;",
       hints: [
         "Wrap the `OR` condition in parentheses: `WHERE objlib = 'EYEBMMMLIB' AND (days_used_count = 0 OR objsize >= 500000)`.",
         "Order by `objsize DESC, objname`.",
@@ -273,7 +273,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "Medium",
       kind: "query",
       prompt: "Summarize `qsys2_object_statistics` in `'EYEBMMMLIB'` grouped by `objtype` (`*PGM`, `*FILE`, `*SAVF`, `*DTAARA`, `*DTAQ`). Return `objtype`, `COUNT(*) AS obj_count`, and `ROUND(SUM(objsize) / 1024.0, 1) AS total_kb`, ordered by `total_kb DESC, objtype`.",
-      starterSql: "-- On real IBM i: FROM TABLE(QSYS2.OBJECT_STATISTICS(OBJECT_SCHEMA => 'EYEBMMMLIB', OBJTYPELIST => '*ALL'))\n-- TODO: GROUP BY objtype and convert bytes to KB (/ 1024.0)\nSELECT objtype\nFROM qsys2_object_statistics\nWHERE objlib = 'EYEBMMMLIB'\nGROUP BY objtype;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT objtype, COUNT(*) AS obj_count, ROUND(SUM(objsize) / 1024.0, 1) AS total_kb\n-- FROM TABLE(QSYS2.OBJECT_STATISTICS(\n--     OBJECT_SCHEMA => 'EYEBMMMLIB',\n--     OBJTYPELIST   => '*ALL'\n-- ))\n-- GROUP BY objtype;\n-- TODO: GROUP BY objtype and convert bytes to KB (/ 1024.0)\nSELECT objtype\nFROM qsys2_object_statistics\nWHERE objlib = 'EYEBMMMLIB'\nGROUP BY objtype;",
       hints: [
         "Divide `SUM(objsize)` by `1024.0` (floating point) and wrap in `ROUND(..., 1)`.",
         "Order by `total_kb DESC, objtype`.",
@@ -288,7 +288,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Audit `qsys2_user_info`: return every profile that is either `status = '*DISABLED'` OR has `'*ALLOBJ'` in `special_authorities`. Return `authorization_name, status, user_class_name, special_authorities`, ordered by `authorization_name`.",
-      starterSql: "-- On real IBM i: use QSYS2.USER_INFO (replace qsys2_ with QSYS2.)\n-- TODO: Find *DISABLED profiles or anyone with *ALLOBJ authority\nSELECT authorization_name, status, user_class_name, special_authorities\nFROM qsys2_user_info\nORDER BY authorization_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT authorization_name, status, user_class_name, special_authorities\n-- FROM QSYS2.USER_INFO\n-- WHERE status = '*DISABLED' OR special_authorities LIKE '%*ALLOBJ%'\n-- ORDER BY authorization_name;\n-- TODO: Find *DISABLED profiles or anyone with *ALLOBJ authority\nSELECT authorization_name, status, user_class_name, special_authorities\nFROM qsys2_user_info\nORDER BY authorization_name;",
       hints: [
         "Use `WHERE status = '*DISABLED' OR special_authorities LIKE '%*ALLOBJ%'`.",
         "Sort alphabetically by `authorization_name`.",
@@ -303,7 +303,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "Medium",
       kind: "query",
       prompt: "Audit `qsys2_output_queue_entries`: find all spool files that are held (`status = 'HLD'`) OR have 500+ pages (`pages >= 500`). Return `output_queue_name, spooled_file_name, user_name, status, pages`, ordered by `pages DESC, spooled_file_name`.",
-      starterSql: "-- On real IBM i: use QSYS2.OUTPUT_QUEUE_ENTRIES_BASIC\n-- TODO: Filter for status = 'HLD' or pages >= 500\nSELECT output_queue_name, spooled_file_name, user_name, status, pages\nFROM qsys2_output_queue_entries\nORDER BY pages DESC, spooled_file_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT output_queue_name, spooled_file_name, user_name, status, pages\n-- FROM QSYS2.OUTPUT_QUEUE_ENTRIES_BASIC\n-- WHERE status = 'HLD' OR pages >= 500\n-- ORDER BY pages DESC, spooled_file_name;\n-- TODO: Filter for status = 'HLD' or pages >= 500\nSELECT output_queue_name, spooled_file_name, user_name, status, pages\nFROM qsys2_output_queue_entries\nORDER BY pages DESC, spooled_file_name;",
       hints: [
         "Use `WHERE status = 'HLD' OR pages >= 500`.",
         "Sort largest spool files first with `ORDER BY pages DESC, spooled_file_name`.",
@@ -318,7 +318,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Classify every profile in `qsys2_user_info` into `account_state` using `CASE`: `status = '*DISABLED'` -> `'Disabled'`, `set_password_to_expire = '*YES' OR COALESCE(days_until_password_expires, 999) <= 0` -> `'Expired Password'`, else `'Enabled'`. Return `authorization_name, status, set_password_to_expire, days_until_password_expires, account_state`, ordered by `account_state, authorization_name`.",
-      starterSql: "-- On real IBM i: use QSYS2.USER_INFO (replace qsys2_ with QSYS2.)\n-- TODO: Watch out for NULL days_until_password_expires (*NOMAX) using COALESCE(..., 999)\nSELECT authorization_name, status, set_password_to_expire, days_until_password_expires\nFROM qsys2_user_info\nORDER BY authorization_name;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT authorization_name, status, set_password_to_expire, days_until_password_expires\n-- FROM QSYS2.USER_INFO\n-- ORDER BY authorization_name;\n-- TODO: Watch out for NULL days_until_password_expires (*NOMAX) using COALESCE(..., 999)\nSELECT authorization_name, status, set_password_to_expire, days_until_password_expires\nFROM qsys2_user_info\nORDER BY authorization_name;",
       hints: [
         "Check `status = '*DISABLED'` first so disabled profiles aren't labeled `'Expired Password'`.",
         "Use `COALESCE(days_until_password_expires, 999) <= 0` so `*NOMAX` (`NULL`) passwords stay `'Enabled'`.",
@@ -333,7 +333,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "Medium",
       kind: "query",
       prompt: "Summarize `qsys2_user_info` by `account_state` (`'Disabled'`, `'Expired Password'`, `'Enabled'` using the same rules as #611). Return `account_state` and `COUNT(*) AS profile_count`, ordered by `profile_count DESC, account_state`.",
-      starterSql: "-- On real IBM i: use QSYS2.USER_INFO (replace qsys2_ with QSYS2.)\n-- TODO: Group profiles by account_state and count each bucket\nSELECT status, COUNT(*) AS profile_count\nFROM qsys2_user_info\nGROUP BY status;",
+      starterSql: "-- IBM i copy-paste:\n-- SELECT status, COUNT(*) AS profile_count\n-- FROM QSYS2.USER_INFO\n-- GROUP BY status;\n-- TODO: Group profiles by account_state and count each bucket\nSELECT status, COUNT(*) AS profile_count\nFROM qsys2_user_info\nGROUP BY status;",
       hints: [
         "Reuse the `CASE` expression from #611 (or wrap it in a CTE) and `GROUP BY account_state`.",
         "Order by `profile_count DESC, account_state`.",
@@ -348,7 +348,7 @@ INSERT INTO systools_group_ptf_currency (ptf_group_id, ptf_group_title, ptf_grou
       priority: "High",
       kind: "query",
       prompt: "Start the new year current! Query `systools_group_ptf_currency` for PTF groups that are behind (`ptf_group_level_available > ptf_group_level_installed`). Return `ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, (ptf_group_level_available - ptf_group_level_installed) AS levels_behind, ptf_group_currency`, ordered by `levels_behind DESC, ptf_group_id`. *(IBM i tip: on a real box use `SYSTOOLS.GROUP_PTF_CURRENCY` — requires outbound access to IBM and a non-65535 job CCSID like 37!)*",
-      starterSql: "-- On real IBM i: use SYSTOOLS.GROUP_PTF_CURRENCY (needs outbound HTTPS to IBM + job CCSID != 65535, e.g. 37)\n-- TODO: Filter for behind groups and calculate (ptf_group_level_available - ptf_group_level_installed) AS levels_behind\nSELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, ptf_group_currency\nFROM systools_group_ptf_currency\nORDER BY ptf_group_currency, ptf_group_id;",
+      starterSql: "-- IBM i copy-paste (needs outbound HTTPS to IBM + job CCSID != 65535, e.g. 37):\n-- SELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, ptf_group_currency\n-- FROM SYSTOOLS.GROUP_PTF_CURRENCY ORDER BY ptf_group_currency;\n-- TODO: Filter for behind groups and calculate (ptf_group_level_available - ptf_group_level_installed) AS levels_behind\nSELECT ptf_group_id, ptf_group_title, ptf_group_level_installed, ptf_group_level_available, ptf_group_currency\nFROM systools_group_ptf_currency\nORDER BY ptf_group_currency, ptf_group_id;",
       hints: [
         "Filter with `WHERE ptf_group_level_available > ptf_group_level_installed`.",
         "Compute the gap with `(ptf_group_level_available - ptf_group_level_installed) AS levels_behind` and sort `ORDER BY levels_behind DESC, ptf_group_id`.",
